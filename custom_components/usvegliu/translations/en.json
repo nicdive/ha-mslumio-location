@@ -21,7 +21,19 @@
           "guest_tv_4_name": "TV 4 name",
           "guest_tv_4_atv": "TV 4 — Apple TV",
           "guest_tv_4_neo_output": "TV 4 — Neo output",
-          "guest_tv_4_neo_input": "TV 4 — Neo ATV input"
+          "guest_tv_4_neo_input": "TV 4 — Neo ATV input",
+          "guest_sound_1_name": "Sound zone 1 name",
+          "guest_sound_1_player": "Sound zone 1 — player",
+          "guest_sound_2_name": "Sound zone 2 name",
+          "guest_sound_2_player": "Sound zone 2 — player",
+          "guest_sound_3_name": "Sound zone 3 name",
+          "guest_sound_3_player": "Sound zone 3 — player",
+          "guest_sound_4_name": "Sound zone 4 name",
+          "guest_sound_4_player": "Sound zone 4 — player",
+          "guest_sound_5_name": "Sound zone 5 name",
+          "guest_sound_5_player": "Sound zone 5 — player",
+          "guest_sound_6_name": "Sound zone 6 name",
+          "guest_sound_6_player": "Sound zone 6 — player"
         },
         "data_description": {
           "voucher_provider": "UniFi = UDM. Cambium = cnMaestro X API. Manual = create the code in EasyPass and paste it here.",
@@ -40,7 +52,19 @@
           "guest_tv_4_name": "Maison label for TV 4 (e.g. Living).",
           "guest_tv_4_atv": "Apple TV media_player (HA integration) for remote / volume.",
           "guest_tv_4_neo_output": "Pulse-Eight output media_player (the Frame / display).",
-          "guest_tv_4_neo_input": "Pulse-Eight input media_player for that Apple TV on the matrix."
+          "guest_tv_4_neo_input": "Pulse-Eight input media_player for that Apple TV on the matrix.",
+          "guest_sound_1_name": "Maison label for sound zone 1 (e.g. Living, Terrace).",
+          "guest_sound_1_player": "WiiM / Sonos / Amp media_player to show under Sound.",
+          "guest_sound_2_name": "Maison label for sound zone 2 (e.g. Living, Terrace).",
+          "guest_sound_2_player": "WiiM / Sonos / Amp media_player to show under Sound.",
+          "guest_sound_3_name": "Maison label for sound zone 3 (e.g. Living, Terrace).",
+          "guest_sound_3_player": "WiiM / Sonos / Amp media_player to show under Sound.",
+          "guest_sound_4_name": "Maison label for sound zone 4 (e.g. Living, Terrace).",
+          "guest_sound_4_player": "WiiM / Sonos / Amp media_player to show under Sound.",
+          "guest_sound_5_name": "Maison label for sound zone 5 (e.g. Living, Terrace).",
+          "guest_sound_5_player": "WiiM / Sonos / Amp media_player to show under Sound.",
+          "guest_sound_6_name": "Maison label for sound zone 6 (e.g. Living, Terrace).",
+          "guest_sound_6_player": "WiiM / Sonos / Amp media_player to show under Sound."
         }
       },
       "manual": {
@@ -124,6 +148,12 @@
           "cambium_client_secret": "Cambium client secret",
           "cambium_portal": "EasyPass portal",
           "cambium_voucher_plan": "EasyPass voucher plan",
+          "cambium_ext_base_url": "Essentials portal Base URL",
+          "cambium_ext_secret": "Portal Secret Key",
+          "wifi_tos_version": "Wi-Fi ToS version",
+          "wifi_tos_url": "Wi-Fi ToS link",
+          "portal_device_limit": "Max devices (portal)",
+          "home_name": "Home name",
           "manual_wifi_code": "Manual Wi-Fi code",
           "enable_nuki": "Nuki Keypad PIN",
           "nuki_token": "Nuki Web API token",
@@ -189,6 +219,26 @@
           "api_key": "API key",
           "verify_ssl": "Verify the TLS certificate"
         }
+      },
+      "cambium_portal": {
+        "title": "Cambium portal (Essentials)",
+        "description": "No cnMaestro X. Calendar codes + /usvegliu/wifi Login/Logout (Third-Party Integration).",
+        "data": {
+          "site_name": "Home name",
+          "cambium_ext_base_url": "Portal Base URL",
+          "cambium_ext_secret": "Secret Key",
+          "wifi_ssid": "Wi-Fi network name",
+          "wifi_tos_version": "Wi-Fi ToS version",
+          "wifi_tos_url": "ToS link (optional)"
+        },
+        "data_description": {
+          "site_name": "e.g. 49 Ledbury — shown in Maison and the captive portal.",
+          "cambium_ext_base_url": "URL from EasyPass → Third-Party Integration → Secret Key.",
+          "cambium_ext_secret": "One-time key from cnMaestro. Never log it.",
+          "wifi_ssid": "Guest SSID shown in Maison / Info.",
+          "wifi_tos_version": "e.g. tos_2026-11 — logged on each acceptance.",
+          "wifi_tos_url": "WI-FI TERMS OF USE page. Empty = label without link."
+        }
       }
     },
     "error": {
@@ -200,6 +250,7 @@
       "sensitive_entities": "The selection contains a camera, lock or alarm. Check the confirmation to allow it, or remove those devices.",
       "invalid_path": "The journal file must stay inside the config directory or a media directory (mounted Synology share).",
       "cambium_incomplete": "With Cambium, fill in client ID, secret, EasyPass portal and voucher plan.",
+      "cambium_portal_incomplete": "With the Essentials portal, fill in the Base URL and Secret Key.",
       "unknown": "Unexpected error. Check the log: the API key is not written there."
     },
     "abort": {
@@ -214,7 +265,7 @@
     "step": {
       "init": {
         "title": "Usvegliu",
-        "description": "The API key is not edited here. Use Reconfigure to change it.",
+        "description": "Ordered for multi-home: identity (name, theme, locale, Wi‑Fi) → stays → guest entities → house → TV/Son → Wi‑Fi vouchers → access → journal.",
         "data": {
           "calendar_entity": "Reservation calendar",
           "lead_days": "Days before arrival",
@@ -240,6 +291,12 @@
           "cambium_client_secret": "Cambium client secret",
           "cambium_portal": "EasyPass portal",
           "cambium_voucher_plan": "EasyPass voucher plan",
+          "cambium_ext_base_url": "Essentials portal Base URL",
+          "cambium_ext_secret": "Portal Secret Key",
+          "wifi_tos_version": "Wi-Fi ToS version",
+          "wifi_tos_url": "Wi-Fi ToS link",
+          "portal_device_limit": "Max devices (portal)",
+          "home_name": "Home name",
           "manual_wifi_code": "Manual Wi-Fi code",
           "enable_nuki": "Nuki Keypad PIN",
           "nuki_token": "Nuki Web API token",
@@ -271,10 +328,24 @@
           "guest_tv_4_name": "TV 4 name",
           "guest_tv_4_atv": "TV 4 — Apple TV",
           "guest_tv_4_neo_output": "TV 4 — Neo output",
-          "guest_tv_4_neo_input": "TV 4 — Neo ATV input"
+          "guest_tv_4_neo_input": "TV 4 — Neo ATV input",
+          "guest_sound_1_name": "Sound zone 1 name",
+          "guest_sound_1_player": "Sound zone 1 — player",
+          "guest_sound_2_name": "Sound zone 2 name",
+          "guest_sound_2_player": "Sound zone 2 — player",
+          "guest_sound_3_name": "Sound zone 3 name",
+          "guest_sound_3_player": "Sound zone 3 — player",
+          "guest_sound_4_name": "Sound zone 4 name",
+          "guest_sound_4_player": "Sound zone 4 — player",
+          "guest_sound_5_name": "Sound zone 5 name",
+          "guest_sound_5_player": "Sound zone 5 — player",
+          "guest_sound_6_name": "Sound zone 6 name",
+          "guest_sound_6_player": "Sound zone 6 — player",
+          "guest_mail_target": "Welcome mail recipient",
+          "concierge_email": "Concierge email"
         },
         "data_description": {
-          "guest_mail_service": "e.g. notify.smtp. Empty = copy the note by hand.",
+          "guest_mail_service": "E.g. notify.smtp_usvegliu. Uses Home Assistant SMTP notify. Empty = copy the message by hand from the Console.",
           "guest_mail_days": "Send the welcome mail this many days before arrival. Default: 2.",
           "extra_days": "The voucher stays these days after departure, then it is deleted. The Maison link stops at the end of departure day.",
           "allow_remote": "Turn this on to try the HA account over Tailscale: a 100.x address is not local, so the frontend stays on Loading data.",
@@ -316,7 +387,21 @@
           "guest_tv_4_name": "Maison label for TV 4 (e.g. Living).",
           "guest_tv_4_atv": "Apple TV media_player (HA integration) for remote / volume.",
           "guest_tv_4_neo_output": "Pulse-Eight output media_player (the Frame / display).",
-          "guest_tv_4_neo_input": "Pulse-Eight input media_player for that Apple TV on the matrix."
+          "guest_tv_4_neo_input": "Pulse-Eight input media_player for that Apple TV on the matrix.",
+          "guest_sound_1_name": "Maison label for sound zone 1 (e.g. Living, Terrace).",
+          "guest_sound_1_player": "WiiM / Sonos / Amp media_player to show under Sound.",
+          "guest_sound_2_name": "Maison label for sound zone 2 (e.g. Living, Terrace).",
+          "guest_sound_2_player": "WiiM / Sonos / Amp media_player to show under Sound.",
+          "guest_sound_3_name": "Maison label for sound zone 3 (e.g. Living, Terrace).",
+          "guest_sound_3_player": "WiiM / Sonos / Amp media_player to show under Sound.",
+          "guest_sound_4_name": "Maison label for sound zone 4 (e.g. Living, Terrace).",
+          "guest_sound_4_player": "WiiM / Sonos / Amp media_player to show under Sound.",
+          "guest_sound_5_name": "Maison label for sound zone 5 (e.g. Living, Terrace).",
+          "guest_sound_5_player": "WiiM / Sonos / Amp media_player to show under Sound.",
+          "guest_sound_6_name": "Maison label for sound zone 6 (e.g. Living, Terrace).",
+          "guest_sound_6_player": "WiiM / Sonos / Amp media_player to show under Sound.",
+          "guest_mail_target": "Guest = address from the calendar. Concierge = fixed inbox that relays the note. Both = guest and concierge.",
+          "concierge_email": "Concierge organisation inbox. Required when recipient is Concierge or Both."
         }
       }
     },
@@ -324,7 +409,8 @@
       "calendar_missing": "Select a calendar entity.",
       "sensitive_entities": "The selection contains a camera, lock or alarm. Check the confirmation to allow it, or remove those devices.",
       "invalid_path": "The journal file must stay inside the config directory or a media directory.",
-      "cambium_incomplete": "With Cambium, fill in client ID, secret, EasyPass portal and voucher plan."
+      "cambium_incomplete": "With Cambium, fill in client ID, secret, EasyPass portal and voucher plan.",
+      "cambium_portal_incomplete": "With the Essentials portal, fill in the Base URL and Secret Key."
     }
   },
   "selector": {
@@ -338,6 +424,7 @@
       "options": {
         "unifi": "UniFi (UDM hotspot)",
         "cambium": "Cambium EasyPass (X API)",
+        "cambium_portal": "Cambium portal (Essentials)",
         "manual": "Manual voucher (no API)"
       }
     },
@@ -369,6 +456,13 @@
         "binary_sensor": "binary_sensor",
         "sensor": "sensor",
         "event": "event"
+      }
+    },
+    "guest_mail_target": {
+      "options": {
+        "guest": "Guest",
+        "concierge": "Concierge",
+        "both": "Guest and concierge"
       }
     }
   },

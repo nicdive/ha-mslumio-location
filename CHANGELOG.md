@@ -4,6 +4,20 @@ Toutes les versions notables d’Usvegliu. Le numéro tient dans `custom_compone
 
 Le schéma est [SemVer](https://semver.org/lang/fr/) : MAJEUR.MINEUR.CORRECTIF.
 
+## [0.8.0] — 2026-11-29
+
+### Ajouté
+- Fournisseur Wi-Fi **`cambium_portal`** (cnMaestro **Essentials**, sans X) : codes séjour générés par le calendrier, page captive `/usvegliu/wifi`, Login/Logout EasyPass Third-Party Integration, journal GDPR MAC/IP/CGU avec purge 12 mois.
+- Option **Nom du domicile** (`home_name`) pour afficher Usvegliu / 49 Ledbury (ou autre) sans renommer encore le domain HA.
+- Options **6 zones son** nommées (WiiM / Sonos / `media_player`) : libellés Maison sous **Son**, même schéma que les TV guest ; sans zone configurée, l’allow-list speakers reste inchangée.
+- Maison **Lumière** : section **Éclairages allumés** + bouton **Tout éteindre** (même geste que Son → Tout couper), sans changer le style validé.
+- Maison **TV** : feedback tactile sur la télécommande (pad, soft keys, volume, power) — état pressé visible au toucher.
+- Options / Console réordonnés pour multi-domiciles : identité (`home_name`, thème, langue, SSID) en tête ; titre d’entrée HA aligné sur le nom du domicile.
+- Mail d’accueil : destinataire **locataire**, **conciergerie** (relais) ou **les deux** ; doc prod SMTP HA ([guest-mail](docs/guest-mail.md)).
+- Docs : [Cambium portail Ledbury](docs/ledbury-cambium-portal.md), [WiiM Pro AirPlay / Son](docs/ledbury-wiim.md).
+
+[0.8.0]: https://github.com/nicdive/ha-mslumio-location/compare/v0.7.5...HEAD
+
 ## [0.7.5] — 2026-11-27
 
 ### Modifié

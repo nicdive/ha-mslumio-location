@@ -1,7 +1,8 @@
 """Guest-facing brand themes (U Svegliu vs 49 Ledbury).
 
-One codebase, two HA instances. The theme only changes copy, logos and
-CSS tokens in the Maison web app — UniFi / Cambium / stays stay shared.
+One codebase, one integration, multiple domiciles via config entries.
+Each entry picks a theme (copy, logos, CSS tokens) and optional
+``home_name``; UniFi / Cambium / stays stay per entry.
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ from typing import Any, Final, Mapping
 from .const import (
     CONF_GUEST_LOCALE,
     CONF_GUEST_THEME,
+    CONF_HOME_NAME,
     DEFAULT_GUEST_THEME,
     DOMAIN,
     LOCALE_EN,
@@ -109,6 +111,11 @@ def brand_from_options(options: Mapping[str, Any] | None) -> dict[str, str]:
     brand["locale"] = normalize_guest_locale(
         options.get(CONF_GUEST_LOCALE), theme=brand["id"]
     )
+    # Optional domicile label (path toward multi-home HA Rent).
+    home = str(options.get(CONF_HOME_NAME) or "").strip()
+    if home:
+        brand["name"] = home
+        brand["welcome_house"] = home
     return brand
 
 

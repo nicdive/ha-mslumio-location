@@ -615,10 +615,25 @@ body[data-theme="ledbury"] .confirm-pop {
   background: rgba(28, 46, 38, 0.4);
 }
 
-.sound-cut {
+.sound-cut,
+.lights-cut {
   width: 100%;
   height: 48px;
   margin: 0 0 14px;
+}
+
+.lights-on-block {
+  margin-bottom: 22px;
+}
+
+.lights-on-empty {
+  margin: 0;
+  padding: 14px 18px;
+  font-size: 14px;
+  color: var(--muted);
+  background: var(--paper);
+  border: 1px dashed var(--line);
+  border-radius: 18px;
 }
 
 .sound-list {
@@ -784,6 +799,15 @@ body[data-theme="ledbury"] .confirm-pop {
   min-height: 56px;
 }
 
+.tv-remote button,
+.tv-card {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: color 0.16s var(--ease), background 0.16s var(--ease),
+    border-color 0.16s var(--ease), transform 0.16s var(--ease),
+    box-shadow 0.16s var(--ease), filter 0.16s var(--ease);
+}
+
 .tv-pad-btn {
   min-height: 56px;
   border-radius: 16px;
@@ -815,6 +839,39 @@ body[data-theme="ledbury"] .confirm-pop {
   font-size: 12px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+/* Touch / click press feedback (iOS ignores :active without a touch listener). */
+.tv-card:active:not(:disabled),
+.tv-card.is-pressed,
+.tv-pad-btn:active:not(:disabled),
+.tv-pad-btn.is-pressed,
+.tv-soft-btn:active:not(:disabled),
+.tv-soft-btn.is-pressed,
+.tv-remote .chevron:active:not(:disabled),
+.tv-remote .chevron.is-pressed,
+.tv-remote .sound-mute:active:not(:disabled),
+.tv-remote .sound-mute.is-pressed,
+.tv-power:active:not(:disabled),
+.tv-power.is-pressed {
+  transform: scale(0.96);
+  background: var(--bronze-soft);
+  border-color: var(--bronze);
+  color: var(--ink);
+  box-shadow: none;
+}
+
+.tv-power.filled:active:not(:disabled),
+.tv-power.filled.is-pressed {
+  filter: brightness(0.92);
+  background: var(--bronze);
+  border-color: var(--bronze);
+  color: #fff;
+}
+
+.tv-soft-btn:active:not(:disabled),
+.tv-soft-btn.is-pressed {
+  color: var(--ink);
 }
 
 .tv-vol {
@@ -1799,6 +1856,21 @@ body[data-theme="ledbury"] .light-dim-fill {
   }
 
   button:active:not(:disabled) {
+    transform: none;
+  }
+
+  .tv-card:active:not(:disabled),
+  .tv-card.is-pressed,
+  .tv-pad-btn:active:not(:disabled),
+  .tv-pad-btn.is-pressed,
+  .tv-soft-btn:active:not(:disabled),
+  .tv-soft-btn.is-pressed,
+  .tv-remote .chevron:active:not(:disabled),
+  .tv-remote .chevron.is-pressed,
+  .tv-remote .sound-mute:active:not(:disabled),
+  .tv-remote .sound-mute.is-pressed,
+  .tv-power:active:not(:disabled),
+  .tv-power.is-pressed {
     transform: none;
   }
 

@@ -72,6 +72,7 @@ from .guest_session import (
     pick_preset_on,
     resolve_house_mode,
 )
+from .guest_sound import mapping_for_player
 from .guest_tv import async_ensure_neo_route, mapping_for_atv
 from .qr import guest_share_url, make_share_qr_svg
 
@@ -128,6 +129,10 @@ def async_setup_http(hass: Any) -> None:
     hass.http.register_view(GuestLockView())
     hass.http.register_view(GuestCommandView())
     hass.http.register_view(GuestSnapshotView())
+    hass.http.register_view(WifiPortalPageView())
+    hass.http.register_view(WifiPortalOkView())
+    hass.http.register_view(WifiPortalMetaView())
+    hass.http.register_view(WifiPortalLoginView())
     register = getattr(hass.http, "async_register_static_paths", None)
     if callable(register):
         hass.async_create_task(
@@ -518,19 +523,65 @@ def _serialize_camera(hass: Any, entity_id: str) -> dict[str, Any] | None:
     }
 
 
-def _serialize_speaker(hass: Any, entity_id: str) -> dict[str, Any] | None:
+def _serialize_speaker(
+    hass: Any,
+    entity_id: str,
+    *,
+    name: str | None = None,
+    mapping: dict[str, Any] | None = None,
+) -> dict[str, Any] | None:
     state = hass.states.get(entity_id)
     if state is None:
         return None
     volume = _as_float(state.attributes.get("volume_level"))
     muted = bool(state.attributes.get("is_volume_muted"))
-    return {
+    label = (name or "").strip() or str(
+        state.attributes.get("friendly_name") or entity_id
+    )
+    item: dict[str, Any] = {
         "entity_id": entity_id,
-        "name": str(state.attributes.get("friendly_name") or entity_id),
+        "name": label,
         "state": speaker_view_state(str(state.state)),
         "volume": 0 if volume is None else int(round(max(0.0, min(1.0, volume)) * 100)),
         "muted": muted,
     }
+    if mapping:
+        item["slot"] = mapping.get("slot")
+    return item
+
+
+def _serialize_guest_speakers(
+    hass: Any,
+    runtime: Any,
+    allowed: list[str],
+    grouped: dict[str, list[str]],
+) -> list[dict[str, Any]]:
+    """Prefer named sound zones; else allow-list speakers (excluding mapped TVs)."""
+    allowed_set = set(allowed)
+    mappings = runtime.guest_sound_mappings()
+    if mappings:
+        items: list[dict[str, Any]] = []
+        for mapping in mappings:
+            entity_id = str(mapping.get("player_entity_id") or "")
+            if entity_id not in allowed_set:
+                continue
+            item = _serialize_speaker(
+                hass,
+                entity_id,
+                name=str(mapping.get("name") or "") or None,
+                mapping=mapping,
+            )
+            if item:
+                items.append(item)
+        return items
+    tv_ids = {
+        str(m.get("atv_entity_id") or "") for m in runtime.guest_tv_mappings()
+    }
+    return [
+        item
+        for entity_id in _ids(grouped, GUEST_KIND_SPEAKER)
+        if entity_id not in tv_ids and (item := _serialize_speaker(hass, entity_id))
+    ]
 
 
 def _linked_remote_entity_id(hass: Any, media_player_id: str) -> str | None:
@@ -835,15 +886,7 @@ def _snapshot(
             for entity_id in _ids(grouped, GUEST_KIND_CAMERA)
             if (item := _serialize_camera(hass, entity_id))
         ],
-        "speakers": [
-            item
-            for entity_id in _ids(grouped, GUEST_KIND_SPEAKER)
-            if entity_id not in {
-                str(m.get("atv_entity_id") or "")
-                for m in runtime.guest_tv_mappings()
-            }
-            and (item := _serialize_speaker(hass, entity_id))
-        ],
+        "speakers": _serialize_guest_speakers(hass, runtime, allowed, grouped),
         "tvs": _serialize_guest_tvs(hass, runtime, allowed, grouped),
     }
     villa = runtime.demo_villa() if runtime.demo_mode() else None
@@ -1494,7 +1537,9 @@ class GuestCommandView(HomeAssistantView):
         except Exception:  # noqa: BLE001
             _LOGGER.exception("Guest command failed")
             return _json_error(self, 502, "command_failed")
-        return self.json(_serialize_command_result(hass, entity_id, kind) or {"entity_id": entity_id})
+        return self.json(
+            _serialize_command_result(hass, runtime, entity_id, kind) or {"entity_id": entity_id}
+        )
 
 
 async def _async_guest_command(
@@ -1721,7 +1766,9 @@ async def _async_speaker_command(
     await hass.services.async_call("media_player", service, data, blocking=True)
 
 
-def _serialize_command_result(hass: Any, entity_id: str, kind: str) -> dict[str, Any] | None:
+def _serialize_command_result(
+    hass: Any, runtime: Any, entity_id: str, kind: str
+) -> dict[str, Any] | None:
     if kind in {GUEST_KIND_LIGHT, GUEST_KIND_POOL_LIGHT}:
         return _serialize_light(hass, entity_id)
     if kind == GUEST_KIND_SCENE:
@@ -1733,9 +1780,21 @@ def _serialize_command_result(hass: Any, entity_id: str, kind: str) -> dict[str,
     if kind == GUEST_KIND_ALARM:
         return _serialize_alarm(hass, entity_id)
     if kind == GUEST_KIND_SPEAKER:
-        return _serialize_speaker(hass, entity_id)
+        sound = mapping_for_player(runtime.guest_sound_mappings(), entity_id)
+        return _serialize_speaker(
+            hass,
+            entity_id,
+            name=str((sound or {}).get("name") or "") or None,
+            mapping=sound,
+        )
     if kind == GUEST_KIND_TV:
-        return _serialize_tv(hass, entity_id)
+        tv = mapping_for_atv(runtime.guest_tv_mappings(), entity_id)
+        return _serialize_tv(
+            hass,
+            entity_id,
+            name=str((tv or {}).get("name") or "") or None,
+            mapping=tv,
+        )
     return {"entity_id": entity_id}
 
 
@@ -1777,3 +1836,174 @@ class GuestSnapshotView(HomeAssistantView):
             content_type=content_type,
             headers={"Cache-Control": "no-store"},
         )
+
+
+def _wifi_error_message(code: str, *, locale: str = "en") -> str:
+    en = {
+        "invalid_code": "That access code is not valid for an active stay.",
+        "tos_required": "Please accept the Wi-Fi terms of use.",
+        "invalid_mac": "Missing device address from the access point. Reconnect to Wi-Fi.",
+        "device_limit": "Too many devices on this stay. Ask the host to free a slot.",
+        "expired": "This stay’s Wi-Fi window has ended.",
+        "portal_disabled": "Captive portal is not enabled on this house.",
+        "cambium_portal_incomplete": "Wi-Fi portal is not configured yet.",
+        "not_loaded": "Home Assistant is still starting. Try again in a moment.",
+    }
+    fr = {
+        "invalid_code": "Ce code n’est pas valable pour un séjour actif.",
+        "tos_required": "Veuillez accepter les conditions Wi-Fi.",
+        "invalid_mac": "Adresse appareil manquante. Reconnectez-vous au Wi-Fi.",
+        "device_limit": "Trop d’appareils pour ce séjour.",
+        "expired": "La fenêtre Wi-Fi de ce séjour est terminée.",
+        "portal_disabled": "Le portail captif n’est pas activé.",
+        "cambium_portal_incomplete": "Le portail Wi-Fi n’est pas encore configuré.",
+        "not_loaded": "Home Assistant démarre encore. Réessayez.",
+    }
+    table = fr if str(locale).startswith("fr") else en
+    return table.get(code, en.get(code, code))
+
+
+class WifiPortalPageView(HomeAssistantView):
+    """Captive portal landing (cnMaestro redirects here with ga_* query params)."""
+
+    requires_auth = False
+    cors_allowed = True
+    url = f"/{DOMAIN}/wifi"
+    name = f"{DOMAIN}:wifi_portal"
+
+    async def get(self, request: Any) -> Any:
+        from aiohttp import web
+
+        path = _WWW / "wifi.html"
+        return web.Response(
+            text=path.read_text(encoding="utf-8"),
+            content_type="text/html",
+            headers={"Cache-Control": "no-store"},
+        )
+
+
+class WifiPortalOkView(HomeAssistantView):
+    """Confirmation after a successful Cambium Login."""
+
+    requires_auth = False
+    cors_allowed = True
+    url = f"/{DOMAIN}/wifi/ok"
+    name = f"{DOMAIN}:wifi_portal_ok"
+
+    async def get(self, request: Any) -> Any:
+        from aiohttp import web
+
+        path = _WWW / "wifi-ok.html"
+        return web.Response(
+            text=path.read_text(encoding="utf-8"),
+            content_type="text/html",
+            headers={"Cache-Control": "no-store"},
+        )
+
+
+class WifiPortalMetaView(HomeAssistantView):
+    """Public brand + ToS metadata for the captive form (no secrets)."""
+
+    requires_auth = False
+    cors_allowed = True
+    url = f"/api/{DOMAIN}/wifi/meta"
+    name = f"api:{DOMAIN}:wifi_meta"
+
+    async def get(self, request: Any) -> Any:
+        runtime = _runtime(request.app["hass"])
+        if runtime is None:
+            return _json_error(self, 503, "not_loaded")
+        from .const import CONF_GUEST_BASE_URL
+
+        brand = runtime.guest_brand()
+        base = str(runtime.entry.options.get(CONF_GUEST_BASE_URL) or "").rstrip("/")
+        return self.json(
+            {
+                "home_name": brand.get("name") or "Maison",
+                "locale": brand.get("locale") or "en",
+                "tos_version": runtime.wifi_tos_version(),
+                "tos_url": runtime.wifi_tos_url(),
+                "portal_url": f"{base}/{DOMAIN}/wifi" if base else f"/{DOMAIN}/wifi",
+                "ssid": runtime.wifi_ssid(),
+            }
+        )
+
+
+class WifiPortalLoginView(HomeAssistantView):
+    """Validate stay code + ToS, then Cambium ext-portals Login."""
+
+    requires_auth = False
+    cors_allowed = True
+    url = f"/api/{DOMAIN}/wifi/login"
+    name = f"api:{DOMAIN}:wifi_login"
+
+    async def post(self, request: Any) -> Any:
+        hass = request.app["hass"]
+        runtime = _runtime(hass)
+        if runtime is None:
+            return _json_error(
+                self,
+                503,
+                "not_loaded",
+                message=_wifi_error_message("not_loaded"),
+            )
+        try:
+            payload = await request.json()
+        except Exception:  # noqa: BLE001
+            payload = {}
+        if not isinstance(payload, dict):
+            payload = {}
+        query = payload.get("query") if isinstance(payload.get("query"), dict) else {}
+        mac = str(
+            payload.get("ga_cmac")
+            or payload.get("client_mac")
+            or query.get("ga_cmac")
+            or query.get("client_mac")
+            or ""
+        )
+        ap_mac = str(
+            payload.get("ga_ap_mac")
+            or payload.get("ap_mac")
+            or query.get("ga_ap_mac")
+            or ""
+        )
+        redirect = str(
+            payload.get("ga_orig_url")
+            or payload.get("redirect")
+            or query.get("ga_orig_url")
+            or ""
+        ).strip()
+        if redirect and not (
+            redirect.startswith("http://") or redirect.startswith("https://")
+        ):
+            redirect = ""
+        locale = _guest_locale(runtime)
+        try:
+            result = await runtime.async_portal_login(
+                code=str(payload.get("code") or ""),
+                client_mac=mac,
+                client_ip=_client_ip(request),
+                ap_mac=ap_mac,
+                tos_accepted=bool(payload.get("tos_accepted")),
+                redirect_url=redirect,
+                extras={
+                    key: value
+                    for key, value in query.items()
+                    if key not in {"ga_cmac", "ga_ap_mac", "ga_orig_url"}
+                },
+            )
+        except Exception as err:  # noqa: BLE001
+            code = str(err) or "login_failed"
+            status = 400
+            if code in {"not_loaded", "cambium_portal_incomplete"}:
+                status = 503
+            if code == "portal_disabled":
+                status = 404
+            return _json_error(
+                self,
+                status,
+                code,
+                message=_wifi_error_message(code, locale=locale),
+            )
+        target = result.get("redirect") or f"/{DOMAIN}/wifi/ok"
+        return self.json({"ok": True, "redirect": target, "minutes": result.get("minutes")})

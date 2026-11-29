@@ -54,6 +54,17 @@ CONF_CONFIRM_SENSITIVE: Final = "confirm_sensitive"
 CONF_NOTIFY_SERVICE: Final = "notify_service"
 CONF_GUEST_MAIL_SERVICE: Final = "guest_mail_service"
 CONF_GUEST_MAIL_DAYS: Final = "guest_mail_days"
+CONF_GUEST_MAIL_TARGET: Final = "guest_mail_target"
+CONF_CONCIERGE_EMAIL: Final = "concierge_email"
+GUEST_MAIL_TARGET_GUEST: Final = "guest"
+GUEST_MAIL_TARGET_CONCIERGE: Final = "concierge"
+GUEST_MAIL_TARGET_BOTH: Final = "both"
+GUEST_MAIL_TARGETS: Final = (
+    GUEST_MAIL_TARGET_GUEST,
+    GUEST_MAIL_TARGET_CONCIERGE,
+    GUEST_MAIL_TARGET_BOTH,
+)
+DEFAULT_GUEST_MAIL_TARGET: Final = GUEST_MAIL_TARGET_GUEST
 CONF_JOURNAL_PATH: Final = "journal_path"
 CONF_PRINT_EVENT: Final = "print_event"
 CONF_ENABLE_VOUCHERS: Final = "enable_vouchers"
@@ -66,16 +77,27 @@ CONF_CAMBIUM_CLIENT_ID: Final = "cambium_client_id"
 CONF_CAMBIUM_CLIENT_SECRET: Final = "cambium_client_secret"
 CONF_CAMBIUM_PORTAL: Final = "cambium_portal"
 CONF_CAMBIUM_VOUCHER_PLAN: Final = "cambium_voucher_plan"
+# EasyPass Third-Party Integration (cnMaestro Essentials — Login/Logout only).
+CONF_CAMBIUM_EXT_BASE_URL: Final = "cambium_ext_base_url"
+CONF_CAMBIUM_EXT_SECRET: Final = "cambium_ext_secret"
+CONF_WIFI_TOS_VERSION: Final = "wifi_tos_version"
+CONF_WIFI_TOS_URL: Final = "wifi_tos_url"
+CONF_PORTAL_DEVICE_LIMIT: Final = "portal_device_limit"
+CONF_HOME_NAME: Final = "home_name"
 
 VOUCHER_PROVIDER_UNIFI: Final = "unifi"
 VOUCHER_PROVIDER_CAMBIUM: Final = "cambium"
+VOUCHER_PROVIDER_CAMBIUM_PORTAL: Final = "cambium_portal"
 VOUCHER_PROVIDER_MANUAL: Final = "manual"
 VOUCHER_PROVIDERS: Final = (
     VOUCHER_PROVIDER_UNIFI,
     VOUCHER_PROVIDER_CAMBIUM,
+    VOUCHER_PROVIDER_CAMBIUM_PORTAL,
     VOUCHER_PROVIDER_MANUAL,
 )
 DEFAULT_VOUCHER_PROVIDER: Final = VOUCHER_PROVIDER_UNIFI
+DEFAULT_WIFI_TOS_VERSION: Final = "tos_2026-11"
+DEFAULT_PORTAL_DEVICE_LIMIT: Final = 10
 CONF_MANUAL_WIFI_CODE: Final = "manual_wifi_code"
 CONF_TITLE_BLOCKLIST: Final = "title_blocklist"
 CONF_MAX_STAY_DAYS: Final = "max_stay_days"
