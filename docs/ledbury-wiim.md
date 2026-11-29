@@ -12,11 +12,15 @@ WiiM Pro / Pro Plus / Amp support **AirPlay 2** as receivers. Maison already dri
 ## Home Assistant
 
 1. HA **2026.4+**: add the native **WiiM** integration (ignore Cast / DLNA / LinkPlay duplicates).
-2. Tick the WiiM `media_player` entities in Usvegliu tenant entities → they appear under **Son**.
+2. Tick the WiiM `media_player` entities in Usvegliu **tenant entities**.
+3. In **Options**, fill up to **6 sound zones** (same idea as TV slots):
+   - **Nom** — label shown in Maison (e.g. Salon, Terrasse).
+   - **Lecteur** — the WiiM / Sonos / Amp `media_player`.
+4. When at least one zone is set, Maison **Son** lists only those named zones (in slot order). With no zones configured, Son still falls back to every allowed `media_player` speaker (excluding mapped Apple TVs).
 
 ## Guest usage
 
 - **AirPlay**: Control Center → pick the room WiiM (after captive Wi-Fi is open).
-- **Maison Son**: volume / pause / mute / mute-all on allowed players.
+- **Maison Son**: volume / pause / mute / mute-all on the named zones.
 
-Optional later: named sound zones + multiroom `media_player.join` in Options (same pattern as TV slots).
+Optional later: multiroom `media_player.join` / stop-on-checkout.

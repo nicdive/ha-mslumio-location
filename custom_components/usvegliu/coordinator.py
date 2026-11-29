@@ -256,6 +256,12 @@ class UsvegliuRuntime:
 
         return parse_guest_tv_mappings(self.entry.options)
 
+    def guest_sound_mappings(self) -> list[dict[str, Any]]:
+        """Named Maison sound zones (WiiM / Sonos / media_player)."""
+        from .guest_sound import parse_guest_sound_mappings
+
+        return parse_guest_sound_mappings(self.entry.options)
+
     def guest_watch_ids(self, record: dict[str, Any]) -> set[str]:
         """Entities whose changes should refresh the guest stream."""
         watched = set(self.allowed_entity_ids(record))
@@ -269,6 +275,8 @@ class UsvegliuRuntime:
                 watched.add(str(mapping["neo_output"]))
             if mapping.get("neo_input"):
                 watched.add(str(mapping["neo_input"]))
+        for mapping in self.guest_sound_mappings():
+            watched.add(str(mapping["player_entity_id"]))
         return watched
 
     def alarm_code(self) -> str | None:

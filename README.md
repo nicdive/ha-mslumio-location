@@ -373,7 +373,7 @@ L’app reste **toujours active** (chauffage, lumières…). Pendant un séjour 
 - **Pool** : température, pH, et lumière du bassin.
 - **Lumière** : lumières (icône de lampe allumée / éteinte) et scénarios (à cocher dans les entités locataire).
 - **Accès** : porte, garage, portail, alarme (armer / désarmer), volets, sonnette (état), borne de recharge (lecture), chacun avec un pictogramme. La photo visio est sur l'accueil, pas ici.
-- **Son** : zones `media_player` (Amp Sonos) : volume, pause / lecture, muet, tout couper. L'onglet n'apparaît que si au moins une zone est cochée. Pas de Spotify / source de la villa.
+- **Son** : zones `media_player` (WiiM / Amp Sonos) : volume, pause / lecture, muet, tout couper. Options : jusqu'à 6 zones nommées (comme les TV). Sinon, l'onglet liste les lecteurs cochés. Pas de Spotify / source de la villa.
 - **Infos** : nom du réseau Wi-Fi, code voucher, code porte Keypad, et QR code du lien personnel Maison. Pas sur l'accueil.
 
 Pour apparaître, chaque appareil doit d'abord exister dans Home Assistant, puis être dans **Entités autorisées** (alarme / serrure : cocher la case sensible, et renseigner le **code alarme** Delta Dore / TYDOM).
@@ -381,7 +381,7 @@ Pour apparaître, chaque appareil doit d'abord exister dans Home Assistant, puis
 - **Borne** : OCPP, Modbus EVlink, Wallbox, etc. Cocher le capteur d'état et, s'il existe, le capteur de niveau (SOC %). Accueil : visible seulement si un véhicule est branché, avec un **pictogramme de voiture** (câble vers la borne), **En charge**, **Branché** ou **Charge terminée**, plus le % s'il est dans HA. L'onglet Accès garde aussi **Libre**. Pas de démarrage / arrêt de charge.
 - **Alarme Delta Dore** : **Tydom 2** déjà en place. HACS *Delta Dore Tydom*, cocher `alarm_control_panel`, coller le code. L'app appelle `set_mode_using_stored_pin` si ce service existe.
 - **Sonnette / visiophone** : sonnerie via `binary_sensor` / `event`. Popup accueil (photo + ouvrir le portail) si une `camera` (Linea 3000 / 300EOS) est cochée (case sensible). Parler reste sur le HomeTouch / 300EOS / app Home + Security.
-- **Sonos Amp** : cocher les `media_player` des zones (salon, terrasse, piscine). Pas les TV. Le locataire règle le volume et coupe le son ; il lance sa musique depuis son téléphone (AirPlay / appli Sonos).
+- **WiiM / Sonos** : cocher les `media_player` dans les entités locataire, puis nommer les zones dans Options (Salon, Terrasse…). Pas les TV. Le locataire règle le volume et coupe le son ; il lance sa musique depuis son téléphone (AirPlay / appli).
 
 Le navigateur n'envoie que le jeton. Les commandes sont exécutées côté serveur après contrôle de la liste d'entités du séjour.
 

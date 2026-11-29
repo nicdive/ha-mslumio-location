@@ -72,6 +72,7 @@ from .guest_session import (
     pick_preset_on,
     resolve_house_mode,
 )
+from .guest_sound import mapping_for_player
 from .guest_tv import async_ensure_neo_route, mapping_for_atv
 from .qr import guest_share_url, make_share_qr_svg
 
@@ -522,19 +523,65 @@ def _serialize_camera(hass: Any, entity_id: str) -> dict[str, Any] | None:
     }
 
 
-def _serialize_speaker(hass: Any, entity_id: str) -> dict[str, Any] | None:
+def _serialize_speaker(
+    hass: Any,
+    entity_id: str,
+    *,
+    name: str | None = None,
+    mapping: dict[str, Any] | None = None,
+) -> dict[str, Any] | None:
     state = hass.states.get(entity_id)
     if state is None:
         return None
     volume = _as_float(state.attributes.get("volume_level"))
     muted = bool(state.attributes.get("is_volume_muted"))
-    return {
+    label = (name or "").strip() or str(
+        state.attributes.get("friendly_name") or entity_id
+    )
+    item: dict[str, Any] = {
         "entity_id": entity_id,
-        "name": str(state.attributes.get("friendly_name") or entity_id),
+        "name": label,
         "state": speaker_view_state(str(state.state)),
         "volume": 0 if volume is None else int(round(max(0.0, min(1.0, volume)) * 100)),
         "muted": muted,
     }
+    if mapping:
+        item["slot"] = mapping.get("slot")
+    return item
+
+
+def _serialize_guest_speakers(
+    hass: Any,
+    runtime: Any,
+    allowed: list[str],
+    grouped: dict[str, list[str]],
+) -> list[dict[str, Any]]:
+    """Prefer named sound zones; else allow-list speakers (excluding mapped TVs)."""
+    allowed_set = set(allowed)
+    mappings = runtime.guest_sound_mappings()
+    if mappings:
+        items: list[dict[str, Any]] = []
+        for mapping in mappings:
+            entity_id = str(mapping.get("player_entity_id") or "")
+            if entity_id not in allowed_set:
+                continue
+            item = _serialize_speaker(
+                hass,
+                entity_id,
+                name=str(mapping.get("name") or "") or None,
+                mapping=mapping,
+            )
+            if item:
+                items.append(item)
+        return items
+    tv_ids = {
+        str(m.get("atv_entity_id") or "") for m in runtime.guest_tv_mappings()
+    }
+    return [
+        item
+        for entity_id in _ids(grouped, GUEST_KIND_SPEAKER)
+        if entity_id not in tv_ids and (item := _serialize_speaker(hass, entity_id))
+    ]
 
 
 def _linked_remote_entity_id(hass: Any, media_player_id: str) -> str | None:
@@ -839,15 +886,7 @@ def _snapshot(
             for entity_id in _ids(grouped, GUEST_KIND_CAMERA)
             if (item := _serialize_camera(hass, entity_id))
         ],
-        "speakers": [
-            item
-            for entity_id in _ids(grouped, GUEST_KIND_SPEAKER)
-            if entity_id not in {
-                str(m.get("atv_entity_id") or "")
-                for m in runtime.guest_tv_mappings()
-            }
-            and (item := _serialize_speaker(hass, entity_id))
-        ],
+        "speakers": _serialize_guest_speakers(hass, runtime, allowed, grouped),
         "tvs": _serialize_guest_tvs(hass, runtime, allowed, grouped),
     }
     villa = runtime.demo_villa() if runtime.demo_mode() else None
@@ -1498,7 +1537,9 @@ class GuestCommandView(HomeAssistantView):
         except Exception:  # noqa: BLE001
             _LOGGER.exception("Guest command failed")
             return _json_error(self, 502, "command_failed")
-        return self.json(_serialize_command_result(hass, entity_id, kind) or {"entity_id": entity_id})
+        return self.json(
+            _serialize_command_result(hass, runtime, entity_id, kind) or {"entity_id": entity_id}
+        )
 
 
 async def _async_guest_command(
@@ -1725,7 +1766,9 @@ async def _async_speaker_command(
     await hass.services.async_call("media_player", service, data, blocking=True)
 
 
-def _serialize_command_result(hass: Any, entity_id: str, kind: str) -> dict[str, Any] | None:
+def _serialize_command_result(
+    hass: Any, runtime: Any, entity_id: str, kind: str
+) -> dict[str, Any] | None:
     if kind in {GUEST_KIND_LIGHT, GUEST_KIND_POOL_LIGHT}:
         return _serialize_light(hass, entity_id)
     if kind == GUEST_KIND_SCENE:
@@ -1737,9 +1780,21 @@ def _serialize_command_result(hass: Any, entity_id: str, kind: str) -> dict[str,
     if kind == GUEST_KIND_ALARM:
         return _serialize_alarm(hass, entity_id)
     if kind == GUEST_KIND_SPEAKER:
-        return _serialize_speaker(hass, entity_id)
+        sound = mapping_for_player(runtime.guest_sound_mappings(), entity_id)
+        return _serialize_speaker(
+            hass,
+            entity_id,
+            name=str((sound or {}).get("name") or "") or None,
+            mapping=sound,
+        )
     if kind == GUEST_KIND_TV:
-        return _serialize_tv(hass, entity_id)
+        tv = mapping_for_atv(runtime.guest_tv_mappings(), entity_id)
+        return _serialize_tv(
+            hass,
+            entity_id,
+            name=str((tv or {}).get("name") or "") or None,
+            mapping=tv,
+        )
     return {"entity_id": entity_id}
 
 

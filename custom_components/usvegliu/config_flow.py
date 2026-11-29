@@ -115,6 +115,12 @@ from .const import (
     VOUCHER_PROVIDER_UNIFI,
 )
 from .access import sensitive_entity_ids
+from .guest_sound import (
+    GUEST_SOUND_SLOTS,
+    guest_sound_name_key,
+    guest_sound_option_keys,
+    guest_sound_player_key,
+)
 from .guest_tv import (
     GUEST_TV_SLOTS,
     guest_tv_atv_key,
@@ -288,6 +294,7 @@ def _house_schema(defaults: Mapping[str, Any]) -> vol.Schema:
             **_optional_entity_field(CONF_POOL_TEMPERATURE, defaults, ["sensor"]),
             **_optional_entity_field(CONF_POOL_PH, defaults, ["sensor"]),
             **_guest_tv_fields(defaults),
+            **_guest_sound_fields(defaults),
             vol.Optional(
                 CONF_ALARM_CODE, default=""
             ): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
@@ -453,6 +460,8 @@ def _clean_options(
         cleaned[key] = str(cleaned.get(key) or "").strip()
     for key in guest_tv_option_keys():
         cleaned[key] = str(cleaned.get(key) or "").strip()
+    for key in guest_sound_option_keys():
+        cleaned[key] = str(cleaned.get(key) or "").strip()
     cleaned[CONF_ALARM_CODE] = str(cleaned.get(CONF_ALARM_CODE) or "").strip()
     cleaned[CONF_HOME_NAME] = str(cleaned.get(CONF_HOME_NAME) or "").strip()
     cleaned[CONF_VOUCHER_PROVIDER] = str(
@@ -529,6 +538,24 @@ def _guest_tv_fields(defaults: Mapping[str, Any]) -> dict[Any, Any]:
         fields.update(
             _optional_entity_field(
                 guest_tv_neo_input_key(slot), defaults, ["media_player"]
+            )
+        )
+    return fields
+
+
+def _guest_sound_fields(defaults: Mapping[str, Any]) -> dict[Any, Any]:
+    """Up to six named Maison sound zones (WiiM / Sonos / media_player)."""
+    fields: dict[Any, Any] = {}
+    for slot in range(1, GUEST_SOUND_SLOTS + 1):
+        name_key = guest_sound_name_key(slot)
+        fields[
+            vol.Optional(
+                name_key, default=str(defaults.get(name_key) or "")
+            )
+        ] = TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT))
+        fields.update(
+            _optional_entity_field(
+                guest_sound_player_key(slot), defaults, ["media_player"]
             )
         )
     return fields

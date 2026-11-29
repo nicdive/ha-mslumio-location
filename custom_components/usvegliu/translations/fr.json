@@ -21,7 +21,19 @@
           "guest_tv_4_name": "Nom TV 4",
           "guest_tv_4_atv": "TV 4 — Apple TV",
           "guest_tv_4_neo_output": "TV 4 — sortie Neo",
-          "guest_tv_4_neo_input": "TV 4 — entrée Neo ATV"
+          "guest_tv_4_neo_input": "TV 4 — entrée Neo ATV",
+          "guest_sound_1_name": "Nom zone son 1",
+          "guest_sound_1_player": "Zone son 1 — lecteur",
+          "guest_sound_2_name": "Nom zone son 2",
+          "guest_sound_2_player": "Zone son 2 — lecteur",
+          "guest_sound_3_name": "Nom zone son 3",
+          "guest_sound_3_player": "Zone son 3 — lecteur",
+          "guest_sound_4_name": "Nom zone son 4",
+          "guest_sound_4_player": "Zone son 4 — lecteur",
+          "guest_sound_5_name": "Nom zone son 5",
+          "guest_sound_5_player": "Zone son 5 — lecteur",
+          "guest_sound_6_name": "Nom zone son 6",
+          "guest_sound_6_player": "Zone son 6 — lecteur"
         },
         "data_description": {
           "voucher_provider": "UniFi = UDM. Cambium = API cnMaestro X. Manuel = tu crées le code dans EasyPass et tu le colles ici.",
@@ -40,7 +52,19 @@
           "guest_tv_4_name": "Libellé Maison pour la TV 4 (ex. Living).",
           "guest_tv_4_atv": "media_player Apple TV (intégration HA) pour remote / volume.",
           "guest_tv_4_neo_output": "media_player sortie Pulse-Eight (l’écran / Frame).",
-          "guest_tv_4_neo_input": "media_player entrée Pulse-Eight de cette Apple TV sur la matrice."
+          "guest_tv_4_neo_input": "media_player entrée Pulse-Eight de cette Apple TV sur la matrice.",
+          "guest_sound_1_name": "Libellé Maison pour la zone son 1 (ex. Salon, Terrasse).",
+          "guest_sound_1_player": "media_player WiiM / Sonos / Amp à exposer sous Son.",
+          "guest_sound_2_name": "Libellé Maison pour la zone son 2 (ex. Salon, Terrasse).",
+          "guest_sound_2_player": "media_player WiiM / Sonos / Amp à exposer sous Son.",
+          "guest_sound_3_name": "Libellé Maison pour la zone son 3 (ex. Salon, Terrasse).",
+          "guest_sound_3_player": "media_player WiiM / Sonos / Amp à exposer sous Son.",
+          "guest_sound_4_name": "Libellé Maison pour la zone son 4 (ex. Salon, Terrasse).",
+          "guest_sound_4_player": "media_player WiiM / Sonos / Amp à exposer sous Son.",
+          "guest_sound_5_name": "Libellé Maison pour la zone son 5 (ex. Salon, Terrasse).",
+          "guest_sound_5_player": "media_player WiiM / Sonos / Amp à exposer sous Son.",
+          "guest_sound_6_name": "Libellé Maison pour la zone son 6 (ex. Salon, Terrasse).",
+          "guest_sound_6_player": "media_player WiiM / Sonos / Amp à exposer sous Son."
         }
       },
       "manual": {
@@ -304,7 +328,19 @@
           "guest_tv_4_name": "Nom TV 4",
           "guest_tv_4_atv": "TV 4 — Apple TV",
           "guest_tv_4_neo_output": "TV 4 — sortie Neo",
-          "guest_tv_4_neo_input": "TV 4 — entrée Neo ATV"
+          "guest_tv_4_neo_input": "TV 4 — entrée Neo ATV",
+          "guest_sound_1_name": "Nom zone son 1",
+          "guest_sound_1_player": "Zone son 1 — lecteur",
+          "guest_sound_2_name": "Nom zone son 2",
+          "guest_sound_2_player": "Zone son 2 — lecteur",
+          "guest_sound_3_name": "Nom zone son 3",
+          "guest_sound_3_player": "Zone son 3 — lecteur",
+          "guest_sound_4_name": "Nom zone son 4",
+          "guest_sound_4_player": "Zone son 4 — lecteur",
+          "guest_sound_5_name": "Nom zone son 5",
+          "guest_sound_5_player": "Zone son 5 — lecteur",
+          "guest_sound_6_name": "Nom zone son 6",
+          "guest_sound_6_player": "Zone son 6 — lecteur"
         },
         "data_description": {
           "guest_mail_service": "Ex. notify.smtp. Vide = copier le message à la main.",
@@ -349,7 +385,19 @@
           "guest_tv_4_name": "Libellé Maison pour la TV 4 (ex. Living).",
           "guest_tv_4_atv": "media_player Apple TV (intégration HA) pour remote / volume.",
           "guest_tv_4_neo_output": "media_player sortie Pulse-Eight (l’écran / Frame).",
-          "guest_tv_4_neo_input": "media_player entrée Pulse-Eight de cette Apple TV sur la matrice."
+          "guest_tv_4_neo_input": "media_player entrée Pulse-Eight de cette Apple TV sur la matrice.",
+          "guest_sound_1_name": "Libellé Maison pour la zone son 1 (ex. Salon, Terrasse).",
+          "guest_sound_1_player": "media_player WiiM / Sonos / Amp à exposer sous Son.",
+          "guest_sound_2_name": "Libellé Maison pour la zone son 2 (ex. Salon, Terrasse).",
+          "guest_sound_2_player": "media_player WiiM / Sonos / Amp à exposer sous Son.",
+          "guest_sound_3_name": "Libellé Maison pour la zone son 3 (ex. Salon, Terrasse).",
+          "guest_sound_3_player": "media_player WiiM / Sonos / Amp à exposer sous Son.",
+          "guest_sound_4_name": "Libellé Maison pour la zone son 4 (ex. Salon, Terrasse).",
+          "guest_sound_4_player": "media_player WiiM / Sonos / Amp à exposer sous Son.",
+          "guest_sound_5_name": "Libellé Maison pour la zone son 5 (ex. Salon, Terrasse).",
+          "guest_sound_5_player": "media_player WiiM / Sonos / Amp à exposer sous Son.",
+          "guest_sound_6_name": "Libellé Maison pour la zone son 6 (ex. Salon, Terrasse).",
+          "guest_sound_6_player": "media_player WiiM / Sonos / Amp à exposer sous Son."
         }
       }
     },
