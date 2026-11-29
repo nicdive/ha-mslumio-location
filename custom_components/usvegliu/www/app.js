@@ -1912,6 +1912,24 @@
     pinDockFlush();
   }
 
+  function bindPressFeedback(scope) {
+    const target = scope || root;
+    target.querySelectorAll(".tv-remote button, .tv-card").forEach((el) => {
+      if (el.dataset.pressBound === "1") return;
+      el.dataset.pressBound = "1";
+      const press = () => el.classList.add("is-pressed");
+      const release = () => el.classList.remove("is-pressed");
+      el.addEventListener("pointerdown", (event) => {
+        if (event.button != null && event.button !== 0) return;
+        press();
+      });
+      el.addEventListener("pointerup", release);
+      el.addEventListener("pointercancel", release);
+      el.addEventListener("pointerleave", release);
+      el.addEventListener("lostpointercapture", release);
+    });
+  }
+
   function bind(scope) {
     const target = scope || root;
     target.querySelectorAll("[data-act]").forEach((el) => {
@@ -1920,6 +1938,7 @@
       el.addEventListener("click", onAction);
       el.addEventListener("mousedown", (event) => event.preventDefault());
     });
+    bindPressFeedback(target);
     bindLightDimmers(target);
   }
 

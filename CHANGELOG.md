@@ -11,6 +11,7 @@ Le schéma est [SemVer](https://semver.org/lang/fr/) : MAJEUR.MINEUR.CORRECTIF.
 - Option **Nom du domicile** (`home_name`) pour afficher Usvegliu / 49 Ledbury (ou autre) sans renommer encore le domain HA.
 - Options **6 zones son** nommées (WiiM / Sonos / `media_player`) : libellés Maison sous **Son**, même schéma que les TV guest ; sans zone configurée, l’allow-list speakers reste inchangée.
 - Maison **Lumière** : section **Éclairages allumés** + bouton **Tout éteindre** (même geste que Son → Tout couper), sans changer le style validé.
+- Maison **TV** : feedback tactile sur la télécommande (pad, soft keys, volume, power) — état pressé visible au toucher.
 - Options / Console réordonnés pour multi-domiciles : identité (`home_name`, thème, langue, SSID) en tête ; titre d’entrée HA aligné sur le nom du domicile.
 - Mail d’accueil : destinataire **locataire**, **conciergerie** (relais) ou **les deux** ; doc prod SMTP HA ([guest-mail](docs/guest-mail.md)).
 - Docs : [Cambium portail Ledbury](docs/ledbury-cambium-portal.md), [WiiM Pro AirPlay / Son](docs/ledbury-wiim.md).
