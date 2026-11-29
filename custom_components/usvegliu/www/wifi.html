@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1B3A2F" />
+  <title>Wi-Fi — 49 Ledbury</title>
+  <style>
+    :root {
+      --bg0: #e8f4ee;
+      --bg1: #f7faf8;
+      --ink: #1b3a2f;
+      --muted: #5a6f66;
+      --line: #c5d9cf;
+      --accent: #2f6b55;
+      --accent-ink: #fff;
+      --danger: #8b3a3a;
+      --card: rgba(255, 255, 255, 0.72);
+      --radius: 18px;
+      --font: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+      --sans: "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      font-family: var(--sans);
+      color: var(--ink);
+      background:
+        radial-gradient(1200px 600px at 10% -10%, #cfe8da 0%, transparent 55%),
+        radial-gradient(900px 500px at 100% 0%, #d9ebe2 0%, transparent 50%),
+        linear-gradient(180deg, var(--bg0), var(--bg1));
+    }
+    .wrap {
+      max-width: 420px;
+      margin: 0 auto;
+      padding: 28px 20px 48px;
+    }
+    .brand {
+      font-family: var(--font);
+      font-size: 1.85rem;
+      letter-spacing: 0.02em;
+      margin: 8px 0 4px;
+    }
+    .tag {
+      color: var(--muted);
+      font-size: 0.92rem;
+      margin: 0 0 28px;
+    }
+    form {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 22px 18px 18px;
+      backdrop-filter: blur(8px);
+    }
+    label {
+      display: block;
+      font-size: 0.78rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 0 0 8px;
+    }
+    input[type="text"] {
+      width: 100%;
+      font: inherit;
+      font-size: 1.15rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 14px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      outline: none;
+    }
+    input[type="text"]:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(47, 107, 85, 0.15);
+    }
+    .tos {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      margin: 18px 0 8px;
+      font-size: 0.92rem;
+      line-height: 1.35;
+      color: var(--ink);
+    }
+    .tos input { margin-top: 3px; }
+    .tos a { color: var(--accent); }
+    button {
+      width: 100%;
+      margin-top: 16px;
+      border: 0;
+      border-radius: 999px;
+      padding: 14px 18px;
+      font: inherit;
+      font-weight: 600;
+      background: var(--accent);
+      color: var(--accent-ink);
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+    .msg {
+      margin-top: 14px;
+      font-size: 0.95rem;
+      min-height: 1.2em;
+    }
+    .msg.err { color: var(--danger); }
+    .msg.ok { color: var(--accent); }
+    .hint {
+      margin-top: 22px;
+      color: var(--muted);
+      font-size: 0.85rem;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="brand" id="homeName">49 Ledbury</div>
+    <p class="tag">Guest Wi-Fi access</p>
+    <form id="wifiForm" autocomplete="off">
+      <label for="code">Stay access code</label>
+      <input id="code" name="code" type="text" inputmode="text" autocomplete="one-time-code" required maxlength="32" placeholder="XXXXXXXX" />
+      <label class="tos">
+        <input id="tos" name="tos" type="checkbox" required />
+        <span>
+          I accept the
+          <a id="tosLink" href="#" target="_blank" rel="noopener">WI-FI TERMS OF USE – 49LEDBURY</a>
+          (English law / UK GDPR).
+        </span>
+      </label>
+      <button type="submit" id="submit">Connect</button>
+      <p class="msg" id="msg" aria-live="polite"></p>
+    </form>
+    <p class="hint">
+      Enter the code from your welcome message or the home app Info tab.
+      Access ends automatically at check-out.
+    </p>
+  </div>
+  <script>
+    (function () {
+      const params = new URLSearchParams(window.location.search);
+      const form = document.getElementById("wifiForm");
+      const msg = document.getElementById("msg");
+      const submit = document.getElementById("submit");
+      const homeName = document.getElementById("homeName");
+      const tosLink = document.getElementById("tosLink");
+
+      fetch("/usvegliu/api/wifi/meta" + window.location.search, { credentials: "same-origin" })
+        .then((r) => r.json())
+        .then((data) => {
+          if (data && data.home_name) homeName.textContent = data.home_name;
+          if (data && data.tos_url) {
+            tosLink.href = data.tos_url;
+          } else {
+            tosLink.removeAttribute("href");
+            tosLink.style.textDecoration = "none";
+            tosLink.style.cursor = "default";
+          }
+          if (data && data.tos_version) {
+            tosLink.dataset.version = data.tos_version;
+          }
+        })
+        .catch(() => {});
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        msg.textContent = "";
+        msg.className = "msg";
+        submit.disabled = true;
+        const body = {
+          code: document.getElementById("code").value.trim(),
+          tos_accepted: document.getElementById("tos").checked,
+          ga_cmac: params.get("ga_cmac") || params.get("client_mac") || "",
+          ga_ap_mac: params.get("ga_ap_mac") || params.get("ap_mac") || "",
+          ga_orig_url: params.get("ga_orig_url") || params.get("orig_url") || "",
+          query: Object.fromEntries(params.entries()),
+        };
+        try {
+          const res = await fetch("/usvegliu/api/wifi/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify(body),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            msg.className = "msg err";
+            msg.textContent = (data && data.message) || "Could not connect. Check the code and try again.";
+            submit.disabled = false;
+            return;
+          }
+          msg.className = "msg ok";
+          msg.textContent = "Connected. Opening the network…";
+          const target = (data && data.redirect) || "/usvegliu/wifi/ok";
+          window.location.replace(target);
+        } catch (err) {
+          msg.className = "msg err";
+          msg.textContent = "Network error. Stay on guest Wi-Fi and retry.";
+          submit.disabled = false;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

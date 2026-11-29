@@ -42,12 +42,18 @@ from .const import (
     CONF_DOWNLOAD_MBPS,
     CONF_CAMBIUM_CLIENT_ID,
     CONF_CAMBIUM_CLIENT_SECRET,
+    CONF_CAMBIUM_EXT_BASE_URL,
+    CONF_CAMBIUM_EXT_SECRET,
     CONF_CAMBIUM_PORTAL,
     CONF_CAMBIUM_VOUCHER_PLAN,
     CONF_ENABLE_ACCESS,
     CONF_ENABLE_NUKI,
     CONF_ENABLE_VOUCHERS,
+    CONF_HOME_NAME,
+    CONF_PORTAL_DEVICE_LIMIT,
     CONF_VOUCHER_PROVIDER,
+    CONF_WIFI_TOS_URL,
+    CONF_WIFI_TOS_VERSION,
     CONF_MANUAL_WIFI_CODE,
     CONF_NUKI_SMARTLOCK_ID,
     CONF_NUKI_TOKEN,
@@ -97,11 +103,14 @@ from .const import (
     DEFAULT_PORT,
     DEFAULT_TITLE_BLOCKLIST,
     DEFAULT_UPLOAD_MBPS,
+    DEFAULT_PORTAL_DEVICE_LIMIT,
     DEFAULT_VOUCHER_PROVIDER,
     DEFAULT_WIFI_SSID,
+    DEFAULT_WIFI_TOS_VERSION,
     DOMAIN,
     ACCESS_PER_STAY,
     VOUCHER_PROVIDER_CAMBIUM,
+    VOUCHER_PROVIDER_CAMBIUM_PORTAL,
     VOUCHER_PROVIDER_MANUAL,
     VOUCHER_PROVIDER_UNIFI,
 )
@@ -301,6 +310,10 @@ def _house_schema(defaults: Mapping[str, Any]) -> vol.Schema:
             vol.Required(
                 CONF_ENABLE_VOUCHERS, default=defaults.get(CONF_ENABLE_VOUCHERS, True)
             ): BooleanSelector(),
+            vol.Optional(
+                CONF_HOME_NAME,
+                default=defaults.get(CONF_HOME_NAME, ""),
+            ): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),
             vol.Required(
                 CONF_VOUCHER_PROVIDER,
                 default=defaults.get(CONF_VOUCHER_PROVIDER, DEFAULT_VOUCHER_PROVIDER),
@@ -309,6 +322,7 @@ def _house_schema(defaults: Mapping[str, Any]) -> vol.Schema:
                     options=[
                         VOUCHER_PROVIDER_UNIFI,
                         VOUCHER_PROVIDER_CAMBIUM,
+                        VOUCHER_PROVIDER_CAMBIUM_PORTAL,
                         VOUCHER_PROVIDER_MANUAL,
                     ],
                     translation_key="voucher_provider",
@@ -330,6 +344,27 @@ def _house_schema(defaults: Mapping[str, Any]) -> vol.Schema:
                 CONF_CAMBIUM_VOUCHER_PLAN,
                 default=defaults.get(CONF_CAMBIUM_VOUCHER_PLAN, ""),
             ): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),
+            vol.Optional(
+                CONF_CAMBIUM_EXT_BASE_URL,
+                default=defaults.get(CONF_CAMBIUM_EXT_BASE_URL, ""),
+            ): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),
+            vol.Optional(
+                CONF_CAMBIUM_EXT_SECRET, default=""
+            ): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+            vol.Optional(
+                CONF_WIFI_TOS_VERSION,
+                default=defaults.get(CONF_WIFI_TOS_VERSION, DEFAULT_WIFI_TOS_VERSION),
+            ): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),
+            vol.Optional(
+                CONF_WIFI_TOS_URL,
+                default=defaults.get(CONF_WIFI_TOS_URL, ""),
+            ): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),
+            vol.Optional(
+                CONF_PORTAL_DEVICE_LIMIT,
+                default=defaults.get(
+                    CONF_PORTAL_DEVICE_LIMIT, DEFAULT_PORTAL_DEVICE_LIMIT
+                ),
+            ): _number(1, 50),
             vol.Optional(
                 CONF_MANUAL_WIFI_CODE, default=""
             ): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
@@ -419,6 +454,7 @@ def _clean_options(
     for key in guest_tv_option_keys():
         cleaned[key] = str(cleaned.get(key) or "").strip()
     cleaned[CONF_ALARM_CODE] = str(cleaned.get(CONF_ALARM_CODE) or "").strip()
+    cleaned[CONF_HOME_NAME] = str(cleaned.get(CONF_HOME_NAME) or "").strip()
     cleaned[CONF_VOUCHER_PROVIDER] = str(
         cleaned.get(CONF_VOUCHER_PROVIDER) or DEFAULT_VOUCHER_PROVIDER
     ).strip() or DEFAULT_VOUCHER_PROVIDER
@@ -432,11 +468,32 @@ def _clean_options(
     cleaned[CONF_CAMBIUM_VOUCHER_PLAN] = str(
         cleaned.get(CONF_CAMBIUM_VOUCHER_PLAN) or ""
     ).strip()
+    from .cambium_portal import normalize_portal_base_url
+
+    cleaned[CONF_CAMBIUM_EXT_BASE_URL] = normalize_portal_base_url(
+        cleaned.get(CONF_CAMBIUM_EXT_BASE_URL)
+    )
+    cleaned[CONF_CAMBIUM_EXT_SECRET] = str(
+        cleaned.get(CONF_CAMBIUM_EXT_SECRET) or ""
+    ).strip()
+    cleaned[CONF_WIFI_TOS_VERSION] = (
+        str(cleaned.get(CONF_WIFI_TOS_VERSION) or "").strip()
+        or DEFAULT_WIFI_TOS_VERSION
+    )
+    cleaned[CONF_WIFI_TOS_URL] = str(cleaned.get(CONF_WIFI_TOS_URL) or "").strip()
+    try:
+        cleaned[CONF_PORTAL_DEVICE_LIMIT] = int(
+            cleaned.get(CONF_PORTAL_DEVICE_LIMIT) or DEFAULT_PORTAL_DEVICE_LIMIT
+        )
+    except (TypeError, ValueError):
+        cleaned[CONF_PORTAL_DEVICE_LIMIT] = DEFAULT_PORTAL_DEVICE_LIMIT
     cleaned[CONF_MANUAL_WIFI_CODE] = str(
         cleaned.get(CONF_MANUAL_WIFI_CODE) or ""
     ).strip()
     if cleaned.get(CONF_VOUCHER_PROVIDER) == VOUCHER_PROVIDER_MANUAL:
         cleaned[CONF_ENABLE_VOUCHERS] = False
+    if cleaned.get(CONF_VOUCHER_PROVIDER) == VOUCHER_PROVIDER_CAMBIUM_PORTAL:
+        cleaned[CONF_ENABLE_VOUCHERS] = True
     return {key: value for key, value in cleaned.items() if key not in _CONNECTION_KEYS}
 
 
@@ -506,6 +563,8 @@ class UsvegliuConfigFlow(ConfigFlow, domain=DOMAIN):
             choice = str(user_input.get(CONF_VOUCHER_PROVIDER) or "").strip()
             if choice == VOUCHER_PROVIDER_CAMBIUM:
                 return await self.async_step_cambium()
+            if choice == VOUCHER_PROVIDER_CAMBIUM_PORTAL:
+                return await self.async_step_cambium_portal()
             if choice == VOUCHER_PROVIDER_MANUAL:
                 return await self.async_step_manual()
             return await self.async_step_unifi()
@@ -526,6 +585,10 @@ class UsvegliuConfigFlow(ConfigFlow, domain=DOMAIN):
                                 {
                                     "label": "Cambium EasyPass — API cnMaestro X (auto)",
                                     "value": VOUCHER_PROVIDER_CAMBIUM,
+                                },
+                                {
+                                    "label": "Cambium portail — Essentials (codes calendrier + Login/Logout)",
+                                    "value": VOUCHER_PROVIDER_CAMBIUM_PORTAL,
                                 },
                                 {
                                     "label": "Voucher manuel — Cambium/autre sans API",
@@ -665,6 +728,75 @@ class UsvegliuConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
+    async def async_step_cambium_portal(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """cnMaestro Essentials Third-Party portal — local codes + Login/Logout."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            from .cambium_portal import normalize_portal_base_url
+
+            site = str(user_input.get(CONF_SITE_NAME) or "49 Ledbury").strip() or "49 Ledbury"
+            base = normalize_portal_base_url(user_input.get(CONF_CAMBIUM_EXT_BASE_URL))
+            secret = str(user_input.get(CONF_CAMBIUM_EXT_SECRET) or "").strip()
+            ssid = str(user_input.get(CONF_WIFI_SSID) or "").strip()
+            tos = str(user_input.get(CONF_WIFI_TOS_VERSION) or "").strip()
+            tos_url = str(user_input.get(CONF_WIFI_TOS_URL) or "").strip()
+            if not base or not secret:
+                errors["base"] = "cambium_portal_incomplete"
+            else:
+                await self.async_set_unique_id(f"cambium_portal:{site.casefold()}")
+                self._abort_if_unique_id_configured()
+                self._connection = {
+                    CONF_HOST: "",
+                    CONF_PORT: DEFAULT_PORT,
+                    CONF_API_KEY: "",
+                    CONF_VERIFY_SSL: True,
+                    CONF_BASE_PATH: "",
+                    CONF_SITE_ID: f"cambium_portal:{site.casefold()}",
+                    CONF_SITE_NAME: site,
+                }
+                self._house_defaults = {
+                    CONF_VOUCHER_PROVIDER: VOUCHER_PROVIDER_CAMBIUM_PORTAL,
+                    CONF_ENABLE_VOUCHERS: True,
+                    CONF_HOME_NAME: site,
+                    CONF_GUEST_THEME: THEME_LEDBURY,
+                    CONF_GUEST_LOCALE: LOCALE_EN,
+                    CONF_WIFI_SSID: ssid or "49Ledbury-Guest",
+                    CONF_CAMBIUM_EXT_BASE_URL: base,
+                    CONF_CAMBIUM_EXT_SECRET: secret,
+                    CONF_WIFI_TOS_VERSION: tos or DEFAULT_WIFI_TOS_VERSION,
+                    CONF_WIFI_TOS_URL: tos_url,
+                    CONF_PORTAL_DEVICE_LIMIT: DEFAULT_PORTAL_DEVICE_LIMIT,
+                }
+                return await self.async_step_house()
+        return self.async_show_form(
+            step_id="cambium_portal",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_SITE_NAME, default="49 Ledbury"): TextSelector(
+                        TextSelectorConfig(type=TextSelectorType.TEXT)
+                    ),
+                    vol.Required(CONF_CAMBIUM_EXT_BASE_URL): TextSelector(
+                        TextSelectorConfig(type=TextSelectorType.TEXT)
+                    ),
+                    vol.Required(CONF_CAMBIUM_EXT_SECRET): TextSelector(
+                        TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                    ),
+                    vol.Optional(
+                        CONF_WIFI_SSID, default="49Ledbury-Guest"
+                    ): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),
+                    vol.Optional(
+                        CONF_WIFI_TOS_VERSION, default=DEFAULT_WIFI_TOS_VERSION
+                    ): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),
+                    vol.Optional(CONF_WIFI_TOS_URL, default=""): TextSelector(
+                        TextSelectorConfig(type=TextSelectorType.TEXT)
+                    ),
+                }
+            ),
+            errors=errors,
+        )
+
     async def async_step_manual(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -687,6 +819,7 @@ class UsvegliuConfigFlow(ConfigFlow, domain=DOMAIN):
             self._house_defaults = {
                 CONF_VOUCHER_PROVIDER: VOUCHER_PROVIDER_MANUAL,
                 CONF_ENABLE_VOUCHERS: False,
+                CONF_HOME_NAME: site,
                 CONF_GUEST_THEME: THEME_LEDBURY,
                 CONF_GUEST_LOCALE: LOCALE_EN,
                 CONF_WIFI_SSID: ssid or "49Ledbury-Guest",
@@ -898,6 +1031,10 @@ class UsvegliuOptionsFlow(OptionsFlow):
                 options[CONF_CAMBIUM_CLIENT_SECRET] = str(
                     self.config_entry.options.get(CONF_CAMBIUM_CLIENT_SECRET) or ""
                 )
+            if not options.get(CONF_CAMBIUM_EXT_SECRET):
+                options[CONF_CAMBIUM_EXT_SECRET] = str(
+                    self.config_entry.options.get(CONF_CAMBIUM_EXT_SECRET) or ""
+                )
             if not options.get(CONF_MANUAL_WIFI_CODE):
                 options[CONF_MANUAL_WIFI_CODE] = str(
                     self.config_entry.options.get(CONF_MANUAL_WIFI_CODE) or ""
@@ -966,6 +1103,12 @@ def _house_error(
         )
         if missing:
             return "cambium_incomplete"
+    if provider == VOUCHER_PROVIDER_CAMBIUM_PORTAL:
+        if not (
+            str(options.get(CONF_CAMBIUM_EXT_BASE_URL) or "").strip()
+            and str(options.get(CONF_CAMBIUM_EXT_SECRET) or "").strip()
+        ):
+            return "cambium_portal_incomplete"
     sensitive = sensitive_entity_ids(list(options.get(CONF_TENANT_ENTITIES) or []))
     sensitive.extend(
         _sensitive_device_entities(hass, list(options.get(CONF_TENANT_DEVICES) or []))

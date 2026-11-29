@@ -125,6 +125,12 @@
           "cambium_client_secret": "Cambium client secret",
           "cambium_portal": "Portail EasyPass",
           "cambium_voucher_plan": "Plan voucher EasyPass",
+          "cambium_ext_base_url": "Base URL portail Essentials",
+          "cambium_ext_secret": "Secret Key portail",
+          "wifi_tos_version": "Version CGU Wi-Fi",
+          "wifi_tos_url": "Lien CGU Wi-Fi",
+          "portal_device_limit": "Max appareils (portail)",
+          "home_name": "Nom du domicile",
           "manual_wifi_code": "Code Wi-Fi manuel",
           "enable_nuki": "Code PIN Nuki (Keypad)",
           "nuki_token": "Jeton Nuki Web API",
@@ -189,6 +195,26 @@
           "api_key": "Clé API",
           "verify_ssl": "Vérifier le certificat TLS"
         }
+      },
+      "cambium_portal": {
+        "title": "Cambium portail (Essentials)",
+        "description": "Sans cnMaestro X. Codes calendrier ; auth sur /usvegliu/wifi (Login/Logout Third-Party).",
+        "data": {
+          "site_name": "Nom du domicile",
+          "cambium_ext_base_url": "Base URL du portail",
+          "cambium_ext_secret": "Secret Key",
+          "wifi_ssid": "Nom du réseau Wi-Fi",
+          "wifi_tos_version": "Version des CGU Wi-Fi",
+          "wifi_tos_url": "Lien CGU (optionnel)"
+        },
+        "data_description": {
+          "site_name": "Ex. 49 Ledbury — affiché dans Maison et le portail captif.",
+          "cambium_ext_base_url": "URL affichée dans EasyPass → Third-Party Integration → Secret Key.",
+          "cambium_ext_secret": "Clé générée une seule fois dans cnMaestro.",
+          "wifi_ssid": "SSID guest vu dans Maison / Infos.",
+          "wifi_tos_version": "Ex. tos_2026-11 — journalisée à chaque acceptation.",
+          "wifi_tos_url": "Page HTML des WI-FI TERMS OF USE. Vide = libellé sans lien."
+        }
       }
     },
     "error": {
@@ -200,6 +226,7 @@
       "sensitive_entities": "La sélection contient une caméra, une serrure ou une alarme. Cochez la confirmation pour l'autoriser vraiment, ou retirez ces équipements.",
       "invalid_path": "Le fichier journal doit rester dans le dossier de configuration ou un dossier média (partage Synology monté).",
       "cambium_incomplete": "Avec Cambium, renseignez client ID, secret, portail EasyPass et plan voucher.",
+      "cambium_portal_incomplete": "Avec le portail Essentials, renseignez la Base URL et la Secret Key.",
       "unknown": "Erreur inattendue. Consultez le journal, sans y chercher la clé : elle n'y est pas écrite."
     },
     "abort": {
@@ -241,6 +268,12 @@
           "cambium_client_secret": "Cambium client secret",
           "cambium_portal": "Portail EasyPass",
           "cambium_voucher_plan": "Plan voucher EasyPass",
+          "cambium_ext_base_url": "Base URL portail Essentials",
+          "cambium_ext_secret": "Secret Key portail",
+          "wifi_tos_version": "Version CGU Wi-Fi",
+          "wifi_tos_url": "Lien CGU Wi-Fi",
+          "portal_device_limit": "Max appareils (portail)",
+          "home_name": "Nom du domicile",
           "manual_wifi_code": "Code Wi-Fi manuel",
           "enable_nuki": "Code PIN Nuki (Keypad)",
           "nuki_token": "Jeton Nuki Web API",
@@ -324,7 +357,8 @@
       "calendar_missing": "Choisissez une entité calendrier.",
       "sensitive_entities": "La sélection contient une caméra, une serrure ou une alarme. Cochez la confirmation pour l'autoriser vraiment, ou retirez ces équipements.",
       "invalid_path": "Le fichier journal doit rester dans le dossier de configuration ou un dossier média.",
-      "cambium_incomplete": "Avec Cambium, renseignez client ID, secret, portail EasyPass et plan voucher."
+      "cambium_incomplete": "Avec Cambium, renseignez client ID, secret, portail EasyPass et plan voucher.",
+      "cambium_portal_incomplete": "Avec le portail Essentials, renseignez la Base URL et la Secret Key."
     }
   },
   "selector": {
@@ -356,6 +390,7 @@
       "options": {
         "unifi": "UniFi (hotspot UDM)",
         "cambium": "Cambium EasyPass (API X)",
+        "cambium_portal": "Cambium portail (Essentials)",
         "manual": "Voucher manuel (sans API)"
       }
     },

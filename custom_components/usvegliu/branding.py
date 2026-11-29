@@ -11,6 +11,7 @@ from typing import Any, Final, Mapping
 from .const import (
     CONF_GUEST_LOCALE,
     CONF_GUEST_THEME,
+    CONF_HOME_NAME,
     DEFAULT_GUEST_THEME,
     DOMAIN,
     LOCALE_EN,
@@ -109,6 +110,11 @@ def brand_from_options(options: Mapping[str, Any] | None) -> dict[str, str]:
     brand["locale"] = normalize_guest_locale(
         options.get(CONF_GUEST_LOCALE), theme=brand["id"]
     )
+    # Optional domicile label (path toward multi-home HA Rent).
+    home = str(options.get(CONF_HOME_NAME) or "").strip()
+    if home:
+        brand["name"] = home
+        brand["welcome_house"] = home
     return brand
 
 

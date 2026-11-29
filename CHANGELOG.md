@@ -4,6 +4,15 @@ Toutes les versions notables d’Usvegliu. Le numéro tient dans `custom_compone
 
 Le schéma est [SemVer](https://semver.org/lang/fr/) : MAJEUR.MINEUR.CORRECTIF.
 
+## [0.8.0] — 2026-11-29
+
+### Ajouté
+- Fournisseur Wi-Fi **`cambium_portal`** (cnMaestro **Essentials**, sans X) : codes séjour générés par le calendrier, page captive `/usvegliu/wifi`, Login/Logout EasyPass Third-Party Integration, journal GDPR MAC/IP/CGU avec purge 12 mois.
+- Option **Nom du domicile** (`home_name`) pour afficher Usvegliu / 49 Ledbury (ou autre) sans renommer encore le domain HA.
+- Docs : [Cambium portail Ledbury](docs/ledbury-cambium-portal.md), [WiiM Pro AirPlay / Son](docs/ledbury-wiim.md).
+
+[0.8.0]: https://github.com/nicdive/ha-mslumio-location/compare/v0.7.5...HEAD
+
 ## [0.7.5] — 2026-11-27
 
 ### Modifié

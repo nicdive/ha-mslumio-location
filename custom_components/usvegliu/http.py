@@ -128,6 +128,10 @@ def async_setup_http(hass: Any) -> None:
     hass.http.register_view(GuestLockView())
     hass.http.register_view(GuestCommandView())
     hass.http.register_view(GuestSnapshotView())
+    hass.http.register_view(WifiPortalPageView())
+    hass.http.register_view(WifiPortalOkView())
+    hass.http.register_view(WifiPortalMetaView())
+    hass.http.register_view(WifiPortalLoginView())
     register = getattr(hass.http, "async_register_static_paths", None)
     if callable(register):
         hass.async_create_task(
@@ -1777,3 +1781,174 @@ class GuestSnapshotView(HomeAssistantView):
             content_type=content_type,
             headers={"Cache-Control": "no-store"},
         )
+
+
+def _wifi_error_message(code: str, *, locale: str = "en") -> str:
+    en = {
+        "invalid_code": "That access code is not valid for an active stay.",
+        "tos_required": "Please accept the Wi-Fi terms of use.",
+        "invalid_mac": "Missing device address from the access point. Reconnect to Wi-Fi.",
+        "device_limit": "Too many devices on this stay. Ask the host to free a slot.",
+        "expired": "This stay’s Wi-Fi window has ended.",
+        "portal_disabled": "Captive portal is not enabled on this house.",
+        "cambium_portal_incomplete": "Wi-Fi portal is not configured yet.",
+        "not_loaded": "Home Assistant is still starting. Try again in a moment.",
+    }
+    fr = {
+        "invalid_code": "Ce code n’est pas valable pour un séjour actif.",
+        "tos_required": "Veuillez accepter les conditions Wi-Fi.",
+        "invalid_mac": "Adresse appareil manquante. Reconnectez-vous au Wi-Fi.",
+        "device_limit": "Trop d’appareils pour ce séjour.",
+        "expired": "La fenêtre Wi-Fi de ce séjour est terminée.",
+        "portal_disabled": "Le portail captif n’est pas activé.",
+        "cambium_portal_incomplete": "Le portail Wi-Fi n’est pas encore configuré.",
+        "not_loaded": "Home Assistant démarre encore. Réessayez.",
+    }
+    table = fr if str(locale).startswith("fr") else en
+    return table.get(code, en.get(code, code))
+
+
+class WifiPortalPageView(HomeAssistantView):
+    """Captive portal landing (cnMaestro redirects here with ga_* query params)."""
+
+    requires_auth = False
+    cors_allowed = True
+    url = f"/{DOMAIN}/wifi"
+    name = f"{DOMAIN}:wifi_portal"
+
+    async def get(self, request: Any) -> Any:
+        from aiohttp import web
+
+        path = _WWW / "wifi.html"
+        return web.Response(
+            text=path.read_text(encoding="utf-8"),
+            content_type="text/html",
+            headers={"Cache-Control": "no-store"},
+        )
+
+
+class WifiPortalOkView(HomeAssistantView):
+    """Confirmation after a successful Cambium Login."""
+
+    requires_auth = False
+    cors_allowed = True
+    url = f"/{DOMAIN}/wifi/ok"
+    name = f"{DOMAIN}:wifi_portal_ok"
+
+    async def get(self, request: Any) -> Any:
+        from aiohttp import web
+
+        path = _WWW / "wifi-ok.html"
+        return web.Response(
+            text=path.read_text(encoding="utf-8"),
+            content_type="text/html",
+            headers={"Cache-Control": "no-store"},
+        )
+
+
+class WifiPortalMetaView(HomeAssistantView):
+    """Public brand + ToS metadata for the captive form (no secrets)."""
+
+    requires_auth = False
+    cors_allowed = True
+    url = f"/api/{DOMAIN}/wifi/meta"
+    name = f"api:{DOMAIN}:wifi_meta"
+
+    async def get(self, request: Any) -> Any:
+        runtime = _runtime(request.app["hass"])
+        if runtime is None:
+            return _json_error(self, 503, "not_loaded")
+        from .const import CONF_GUEST_BASE_URL
+
+        brand = runtime.guest_brand()
+        base = str(runtime.entry.options.get(CONF_GUEST_BASE_URL) or "").rstrip("/")
+        return self.json(
+            {
+                "home_name": brand.get("name") or "Maison",
+                "locale": brand.get("locale") or "en",
+                "tos_version": runtime.wifi_tos_version(),
+                "tos_url": runtime.wifi_tos_url(),
+                "portal_url": f"{base}/{DOMAIN}/wifi" if base else f"/{DOMAIN}/wifi",
+                "ssid": runtime.wifi_ssid(),
+            }
+        )
+
+
+class WifiPortalLoginView(HomeAssistantView):
+    """Validate stay code + ToS, then Cambium ext-portals Login."""
+
+    requires_auth = False
+    cors_allowed = True
+    url = f"/api/{DOMAIN}/wifi/login"
+    name = f"api:{DOMAIN}:wifi_login"
+
+    async def post(self, request: Any) -> Any:
+        hass = request.app["hass"]
+        runtime = _runtime(hass)
+        if runtime is None:
+            return _json_error(
+                self,
+                503,
+                "not_loaded",
+                message=_wifi_error_message("not_loaded"),
+            )
+        try:
+            payload = await request.json()
+        except Exception:  # noqa: BLE001
+            payload = {}
+        if not isinstance(payload, dict):
+            payload = {}
+        query = payload.get("query") if isinstance(payload.get("query"), dict) else {}
+        mac = str(
+            payload.get("ga_cmac")
+            or payload.get("client_mac")
+            or query.get("ga_cmac")
+            or query.get("client_mac")
+            or ""
+        )
+        ap_mac = str(
+            payload.get("ga_ap_mac")
+            or payload.get("ap_mac")
+            or query.get("ga_ap_mac")
+            or ""
+        )
+        redirect = str(
+            payload.get("ga_orig_url")
+            or payload.get("redirect")
+            or query.get("ga_orig_url")
+            or ""
+        ).strip()
+        if redirect and not (
+            redirect.startswith("http://") or redirect.startswith("https://")
+        ):
+            redirect = ""
+        locale = _guest_locale(runtime)
+        try:
+            result = await runtime.async_portal_login(
+                code=str(payload.get("code") or ""),
+                client_mac=mac,
+                client_ip=_client_ip(request),
+                ap_mac=ap_mac,
+                tos_accepted=bool(payload.get("tos_accepted")),
+                redirect_url=redirect,
+                extras={
+                    key: value
+                    for key, value in query.items()
+                    if key not in {"ga_cmac", "ga_ap_mac", "ga_orig_url"}
+                },
+            )
+        except Exception as err:  # noqa: BLE001
+            code = str(err) or "login_failed"
+            status = 400
+            if code in {"not_loaded", "cambium_portal_incomplete"}:
+                status = 503
+            if code == "portal_disabled":
+                status = 404
+            return _json_error(
+                self,
+                status,
+                code,
+                message=_wifi_error_message(code, locale=locale),
+            )
+        target = result.get("redirect") or f"/{DOMAIN}/wifi/ok"
+        return self.json({"ok": True, "redirect": target, "minutes": result.get("minutes")})

@@ -29,13 +29,18 @@ from .const import (
     CONF_DOWNLOAD_MBPS,
     CONF_CAMBIUM_CLIENT_ID,
     CONF_CAMBIUM_CLIENT_SECRET,
+    CONF_CAMBIUM_EXT_BASE_URL,
+    CONF_CAMBIUM_EXT_SECRET,
     CONF_CAMBIUM_PORTAL,
     CONF_CAMBIUM_VOUCHER_PLAN,
     CONF_ENABLE_ACCESS,
     CONF_ENABLE_NUKI,
     CONF_ENABLE_VOUCHERS,
     CONF_MANUAL_WIFI_CODE,
+    CONF_PORTAL_DEVICE_LIMIT,
     CONF_VOUCHER_PROVIDER,
+    CONF_WIFI_TOS_URL,
+    CONF_WIFI_TOS_VERSION,
     CONF_NUKI_SMARTLOCK_ID,
     CONF_NUKI_TOKEN,
     CONF_EXTRA_DAYS,
@@ -76,10 +81,13 @@ from .const import (
     DEFAULT_MAX_STAY_DAYS,
     DEFAULT_TITLE_BLOCKLIST,
     DEFAULT_UPLOAD_MBPS,
+    DEFAULT_PORTAL_DEVICE_LIMIT,
     DEFAULT_VOUCHER_PROVIDER,
+    DEFAULT_WIFI_TOS_VERSION,
     DASHBOARD_URL,
     DOMAIN,
     VOUCHER_PROVIDER_CAMBIUM,
+    VOUCHER_PROVIDER_CAMBIUM_PORTAL,
     VOUCHER_PROVIDER_MANUAL,
     VOUCHER_PROVIDER_UNIFI,
     OWNER_DASHBOARD_URL,
@@ -119,6 +127,15 @@ from .planning import (
     stored_keys_in_window,
 )
 from .cambium import CambiumAuthError, CambiumClient, CambiumError
+from .cambium_portal import (
+    CambiumExtPortalClient,
+    CambiumPortalAuthError,
+    CambiumPortalError,
+    LocalWifiCodeDirectory,
+    clear_portal_sessions,
+    portal_sessions,
+)
+from .portal_journal import PortalJournal, portal_journal_path
 from .redact import SecretLogFilter, redact
 from .unifi import UnifiAuthError, UnifiClient, UnifiError
 
@@ -164,6 +181,12 @@ class UsvegliuRuntime:
         self.entry = entry
         self.client = client
         self.journal = journal
+        self.portal_journal = PortalJournal(
+            portal_journal_path(
+                Path(hass.config.config_dir),
+                str(entry.options.get(CONF_JOURNAL_PATH) or DEFAULT_JOURNAL_PATH),
+            )
+        )
         self.store = store
         self.log_filter = log_filter
         self._stays: dict[str, dict[str, Any]] = {}
@@ -284,16 +307,20 @@ class UsvegliuRuntime:
         return NukiClient(self.session, token, smartlock_id=smartlock_id)
 
     def voucher_provider(self) -> str:
-        """Which Wi-Fi voucher backend is selected (unifi, cambium or manual)."""
+        """Which Wi-Fi voucher backend is selected."""
         raw = str(
             self.entry.options.get(CONF_VOUCHER_PROVIDER) or DEFAULT_VOUCHER_PROVIDER
         ).strip()
         if raw == VOUCHER_PROVIDER_MANUAL:
             return VOUCHER_PROVIDER_MANUAL
+        if raw == VOUCHER_PROVIDER_CAMBIUM_PORTAL:
+            return VOUCHER_PROVIDER_CAMBIUM_PORTAL
         if raw == VOUCHER_PROVIDER_CAMBIUM:
             return VOUCHER_PROVIDER_CAMBIUM
-        # Cambium-only installs have no UniFi key: force EasyPass.
+        # Cambium-only installs have no UniFi key: force EasyPass API path.
         if self.client is None:
+            if str(self.entry.options.get(CONF_CAMBIUM_EXT_BASE_URL) or "").strip():
+                return VOUCHER_PROVIDER_CAMBIUM_PORTAL
             return VOUCHER_PROVIDER_CAMBIUM
         return VOUCHER_PROVIDER_UNIFI
 
@@ -313,8 +340,30 @@ class UsvegliuRuntime:
             return code
         return self.manual_wifi_code()
 
+    def wifi_tos_version(self) -> str:
+        return (
+            str(self.entry.options.get(CONF_WIFI_TOS_VERSION) or "").strip()
+            or DEFAULT_WIFI_TOS_VERSION
+        )
+
+    def wifi_tos_url(self) -> str:
+        return str(self.entry.options.get(CONF_WIFI_TOS_URL) or "").strip()
+
+    def portal_device_limit(self) -> int:
+        try:
+            return max(
+                1,
+                int(
+                    self.entry.options.get(
+                        CONF_PORTAL_DEVICE_LIMIT, DEFAULT_PORTAL_DEVICE_LIMIT
+                    )
+                ),
+            )
+        except (TypeError, ValueError):
+            return DEFAULT_PORTAL_DEVICE_LIMIT
+
     def cambium_client(self) -> CambiumClient | None:
-        """EasyPass client when Cambium credentials are complete."""
+        """EasyPass voucher API client when cnMaestro X credentials are complete."""
         options = self.entry.options
         client_id = str(options.get(CONF_CAMBIUM_CLIENT_ID) or "").strip()
         client_secret = str(options.get(CONF_CAMBIUM_CLIENT_SECRET) or "").strip()
@@ -330,11 +379,25 @@ class UsvegliuRuntime:
             voucher_plan=plan,
         )
 
-    def voucher_client(self) -> UnifiClient | CambiumClient | None:
+    def cambium_ext_portal_client(self) -> CambiumExtPortalClient | None:
+        """Third-Party Integration Login/Logout client (Essentials)."""
+        options = self.entry.options
+        base = str(options.get(CONF_CAMBIUM_EXT_BASE_URL) or "").strip()
+        secret = str(options.get(CONF_CAMBIUM_EXT_SECRET) or "").strip()
+        if not (base and secret):
+            return None
+        client = CambiumExtPortalClient(
+            self.session, base_url=base, secret_key=secret
+        )
+        return client if client.configured else None
+
+    def voucher_client(self) -> UnifiClient | CambiumClient | LocalWifiCodeDirectory | None:
         """Directory used by the stay engine for hotspot codes."""
         provider = self.voucher_provider()
         if provider == VOUCHER_PROVIDER_MANUAL:
             return None
+        if provider == VOUCHER_PROVIDER_CAMBIUM_PORTAL:
+            return LocalWifiCodeDirectory.from_stays(self._stays)
         if provider == VOUCHER_PROVIDER_CAMBIUM:
             return self.cambium_client()
         return self.client
@@ -464,6 +527,8 @@ class UsvegliuRuntime:
 
     def _refresh_log_filter(self) -> None:
         secrets = [str(self.entry.data.get(CONF_API_KEY) or "")]
+        secrets.append(str(self.entry.options.get(CONF_CAMBIUM_CLIENT_SECRET) or ""))
+        secrets.append(str(self.entry.options.get(CONF_CAMBIUM_EXT_SECRET) or ""))
         for record in self._stays.values():
             secrets.append(str(record.get("voucher_code") or ""))
             secrets.append(str(record.get("nuki_code") or ""))
@@ -546,11 +611,14 @@ class UsvegliuRuntime:
             known_keys=known,
         )
         enable_vouchers = bool(options.get(CONF_ENABLE_VOUCHERS, True))
-        if self.voucher_provider() == VOUCHER_PROVIDER_MANUAL:
+        provider = self.voucher_provider()
+        if provider == VOUCHER_PROVIDER_MANUAL:
             enable_vouchers = False
         enable_access = bool(options.get(CONF_ENABLE_ACCESS, True))
         voucher_dir = self.voucher_client() if enable_vouchers else None
         if enable_vouchers and voucher_dir is None:
+            if provider == VOUCHER_PROVIDER_CAMBIUM_PORTAL:
+                raise UpdateFailed("cambium_portal_incomplete")
             raise UpdateFailed("cambium_incomplete")
         keypad = self.nuki_client()
         enable_nuki = self.nuki_enabled()
@@ -583,9 +651,9 @@ class UsvegliuRuntime:
                 device_ids=self.tenant_device_ids(),
                 overrides=self._overrides,
             )
-        except (UnifiAuthError, CambiumAuthError) as err:
+        except (UnifiAuthError, CambiumAuthError, CambiumPortalAuthError) as err:
             raise ConfigEntryAuthFailed from err
-        except (UnifiError, CambiumError) as err:
+        except (UnifiError, CambiumError, CambiumPortalError) as err:
             raise UpdateFailed(str(err)) from err
         finally:
             self._force_access.clear()
@@ -599,6 +667,12 @@ class UsvegliuRuntime:
 
         self._stays = result.stays
         self._shared = result.shared_user
+        if provider == VOUCHER_PROVIDER_CAMBIUM_PORTAL:
+            await self._async_portal_logout_closed(previous_stays, self._stays)
+            try:
+                await self.portal_journal.async_purge(now=now)
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("Portal journal purge skipped", exc_info=True)
         self._archive_closed(previous_stays)
         self._apply_guest_emails(parsed)
         self._mail_force_keys = resend_keys
@@ -1088,8 +1162,7 @@ class UsvegliuRuntime:
         if not service:
             return
         days = self._option_int(CONF_GUEST_MAIL_DAYS, DEFAULT_GUEST_MAIL_DAYS)
-        # Auto UniFi/Cambium: wait for a stay code. Manual EasyPass: use the
-        # per-stay code or the shared options fallback — never block the mail.
+        # Auto UniFi/Cambium/portal: wait for a stay code. Manual: fallback OK.
         auto_vouchers = (
             self.voucher_provider() != VOUCHER_PROVIDER_MANUAL
             and bool(self.entry.options.get(CONF_ENABLE_VOUCHERS, True))
@@ -1309,6 +1382,178 @@ class UsvegliuRuntime:
         record["voucher_id"] = None
         record["voucher_revoked"] = True
 
+    def find_stay_by_wifi_code(
+        self, code: str, *, now: Any | None = None
+    ) -> dict[str, Any] | None:
+        """Active stay whose voucher_code matches (portal / Maison)."""
+        needle = str(code or "").strip().casefold()
+        if not needle:
+            return None
+        clock = now or dt_util.now()
+        from .guest_session import stay_is_issued
+
+        extra = self._option_int(CONF_EXTRA_DAYS, DEFAULT_EXTRA_DAYS)
+        for record in self._stays.values():
+            if record.get("preview") or record.get("house"):
+                continue
+            if record.get("voucher_revoked"):
+                continue
+            if str(record.get("voucher_code") or "").strip().casefold() != needle:
+                continue
+            if stay_is_issued(record, clock, extra):
+                return record
+        return None
+
+    async def _async_portal_logout_macs(
+        self,
+        record: dict[str, Any],
+        macs: list[str],
+        *,
+        detail: str,
+    ) -> None:
+        client = self.cambium_ext_portal_client()
+        if client is None or not macs:
+            return
+        for mac in macs:
+            try:
+                await client.async_logout(client_mac=mac)
+                await self.portal_journal.async_append(
+                    {
+                        "action": "logout",
+                        "mac": mac,
+                        "ip": "",
+                        "reservation_id": str(record.get("key") or ""),
+                        "locataire": str(record.get("guest") or ""),
+                        "tos_version": "",
+                        "detail": detail,
+                    }
+                )
+            except CambiumPortalError:
+                _LOGGER.warning("Cambium portal logout failed for %s", mac[:8])
+
+    async def _async_portal_logout_closed(
+        self,
+        previous: dict[str, dict[str, Any]],
+        current: dict[str, dict[str, Any]],
+    ) -> None:
+        """Logout MACs when a stay voucher is revoked or the stay leaves the store."""
+        for key, old in previous.items():
+            new = current.get(key)
+            was_live = bool(portal_sessions(old)) and not old.get("voucher_revoked")
+            if not was_live:
+                continue
+            revoked = new is None or bool(new.get("voucher_revoked"))
+            if not revoked:
+                continue
+            target = new if new is not None else old
+            macs = clear_portal_sessions(target)
+            await self._async_portal_logout_macs(
+                target, macs, detail="stay_ended"
+            )
+
+    async def async_portal_login(
+        self,
+        *,
+        code: str,
+        client_mac: str,
+        client_ip: str = "",
+        ap_mac: str = "",
+        tos_accepted: bool,
+        redirect_url: str = "",
+        extras: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Validate stay code + ToS, call Cambium Login, remember the MAC."""
+        from .cambium_portal import (
+            minutes_until,
+            normalize_mac,
+            remember_portal_session,
+        )
+        from .guest_session import stay_wifi_end
+
+        if self.voucher_provider() != VOUCHER_PROVIDER_CAMBIUM_PORTAL:
+            raise UpdateFailed("portal_disabled")
+        if not tos_accepted:
+            raise UpdateFailed("tos_required")
+        mac = normalize_mac(client_mac)
+        if not mac:
+            raise UpdateFailed("invalid_mac")
+        now = dt_util.now()
+        record = self.find_stay_by_wifi_code(code, now=now)
+        if record is None:
+            await self.portal_journal.async_append(
+                {
+                    "action": "deny",
+                    "mac": mac,
+                    "ip": client_ip,
+                    "reservation_id": "",
+                    "locataire": "",
+                    "tos_version": self.wifi_tos_version(),
+                    "detail": "bad_code",
+                }
+            )
+            raise UpdateFailed("invalid_code")
+        sessions = portal_sessions(record)
+        known = {normalize_mac(row.get("mac")) for row in sessions}
+        if mac not in known and len(sessions) >= self.portal_device_limit():
+            await self.portal_journal.async_append(
+                {
+                    "action": "deny",
+                    "mac": mac,
+                    "ip": client_ip,
+                    "reservation_id": str(record.get("key") or ""),
+                    "locataire": str(record.get("guest") or ""),
+                    "tos_version": self.wifi_tos_version(),
+                    "detail": "device_limit",
+                }
+            )
+            raise UpdateFailed("device_limit")
+        extra = self._option_int(CONF_EXTRA_DAYS, DEFAULT_EXTRA_DAYS)
+        end = stay_wifi_end(record, now, extra)
+        minutes = minutes_until(end, now=now)
+        if minutes <= 0:
+            raise UpdateFailed("expired")
+        client = self.cambium_ext_portal_client()
+        if client is None:
+            raise UpdateFailed("cambium_portal_incomplete")
+        try:
+            await client.async_login(
+                client_mac=mac,
+                minutes=minutes,
+                client_ip=client_ip,
+                ap_mac=ap_mac,
+                extras=extras,
+            )
+        except CambiumPortalAuthError as err:
+            raise ConfigEntryAuthFailed from err
+        except CambiumPortalError as err:
+            raise UpdateFailed(str(err)) from err
+        tos = self.wifi_tos_version()
+        remember_portal_session(
+            record,
+            mac=mac,
+            ip=client_ip,
+            tos_version=tos,
+            logged_in_at=now.isoformat(),
+        )
+        await self._persist(self._stays, self._shared)
+        await self.portal_journal.async_append(
+            {
+                "action": "login",
+                "mac": mac,
+                "ip": client_ip,
+                "reservation_id": str(record.get("key") or ""),
+                "locataire": str(record.get("guest") or ""),
+                "tos_version": tos,
+                "detail": f"minutes={minutes}",
+            }
+        )
+        return {
+            "ok": True,
+            "minutes": minutes,
+            "redirect": redirect_url or "",
+            "guest": str(record.get("guest") or ""),
+        }
+
     async def async_handle_service(self, call: ServiceCall) -> dict[str, Any]:
         """Execute a manager service and return a response without extra secrets."""
         await _async_require_manager(self.hass, call)
@@ -1332,15 +1577,15 @@ class UsvegliuRuntime:
             }:
                 resolved = self._resolve_key(key)
             if action in {"definir_voucher", "regenerer_voucher"} and resolved:
-                if (
-                    action == "definir_voucher"
-                    or self.voucher_provider() == VOUCHER_PROVIDER_MANUAL
-                ):
+                if action == "definir_voucher" or self.voucher_provider() in {
+                    VOUCHER_PROVIDER_MANUAL,
+                }:
                     set_code = await self._async_set_stay_voucher(
                         resolved, call.data.get("code"), from_draft=True
                     )
                     self._dashboard_signature = None
                 else:
+                    # UniFi / Cambium X / cambium_portal local directory.
                     self._force_voucher.add(resolved)
             elif action == "revoquer_voucher" and resolved:
                 if self.voucher_provider() == VOUCHER_PROVIDER_MANUAL:

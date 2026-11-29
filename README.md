@@ -112,11 +112,20 @@ Repli opérationnel : décocher *Créer les vouchers Wi-Fi*. Les séjours peuven
 
 ## Cambium EasyPass (optionnel)
 
-Au **setup**, trois choix : **UniFi** (auto), **Cambium EasyPass API** (cnMaestro **X** requis), ou **Voucher manuel** (EasyPass sans API : tu génères le code dans cnMaestro et tu le colles dans Options). La voie manuelle / Cambium préremplit le thème **49 Ledbury**.
+Au **setup**, quatre choix :
 
-## Thème Maison (U Svegliu / 49 Ledbury)
+| Choix | Licence cnMaestro | Comportement |
+| --- | --- | --- |
+| **UniFi** | — | Hotspot UDM auto |
+| **Cambium EasyPass API** | **X** | Generate/delete vouchers cloud |
+| **Cambium portail (Essentials)** | Essentials 5.2.2+ | Codes locaux calendrier + Login/Logout Third-Party (`/usvegliu/wifi`) |
+| **Voucher manuel** | — | Coller un code EasyPass dans Options |
 
-Sur l’instance HA de **49 Ledbury Road** : Options → **Thème Maison** → **49 Ledbury (Notting Hill)**. Logos, couleurs Portobello, mails et titres suivent. U Svegliu reste sur le thème par défaut. Une instance = un thème.
+La voie manuelle / Cambium / portail préremplit le thème **49 Ledbury**. Guide portail : [docs/ledbury-cambium-portal.md](docs/ledbury-cambium-portal.md). Son WiiM : [docs/ledbury-wiim.md](docs/ledbury-wiim.md).
+
+## Thème Maison / nom du domicile
+
+Sur l’instance HA de **49 Ledbury Road** : Options → **Thème Maison** → **49 Ledbury (Notting Hill)**. Optionnel : **Nom du domicile** pour surcharger le libellé public. Logos, couleurs Portobello, mails et titres suivent. U Svegliu reste sur le thème par défaut. Une instance = un domicile.
 
 Guide d’usage de l’app locataire Ledbury : [docs/ledbury-guest-app.md](docs/ledbury-guest-app.md).  
 Plaquette PDF (EN) : [docs/ledbury-manual/49-Ledbury-Guest-User-Manual.pdf](docs/ledbury-manual/49-Ledbury-Guest-User-Manual.pdf).
