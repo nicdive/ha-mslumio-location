@@ -265,7 +265,7 @@
     "step": {
       "init": {
         "title": "Usvegliu",
-        "description": "La clé API ne se modifie pas ici. Utilisez Reconfigurer pour la changer.",
+        "description": "Ordre multi-domiciles : identité (nom, thème, langue, Wi‑Fi) → séjours → équipements → maison → TV/Son → vouchers Wi‑Fi → accès → journal.",
         "data": {
           "calendar_entity": "Calendrier des réservations",
           "lead_days": "Jours avant l'arrivée",

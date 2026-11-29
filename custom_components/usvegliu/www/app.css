@@ -615,10 +615,25 @@ body[data-theme="ledbury"] .confirm-pop {
   background: rgba(28, 46, 38, 0.4);
 }
 
-.sound-cut {
+.sound-cut,
+.lights-cut {
   width: 100%;
   height: 48px;
   margin: 0 0 14px;
+}
+
+.lights-on-block {
+  margin-bottom: 22px;
+}
+
+.lights-on-empty {
+  margin: 0;
+  padding: 14px 18px;
+  font-size: 14px;
+  color: var(--muted);
+  background: var(--paper);
+  border: 1px dashed var(--line);
+  border-radius: 18px;
 }
 
 .sound-list {

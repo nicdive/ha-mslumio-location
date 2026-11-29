@@ -371,7 +371,7 @@ L’app reste **toujours active** (chauffage, lumières…). Pendant un séjour 
 - **Maison** : accueil nominatif, dates du séjour, météo du jour à Lumio, **véhicule** seulement s'il est branché (pictogramme de voiture, en charge, niveau, charge terminée). Si quelqu'un sonne, un popup avec la photo de la platine et *Ouvrir le portail*.
 - **Clim** : thermostats autorisés (marche / arrêt, consigne, ventilation) ; titre **Chauffage** ou **Climatisation** selon le switch du propriétaire. Température extérieure en coin.
 - **Pool** : température, pH, et lumière du bassin.
-- **Lumière** : lumières (icône de lampe allumée / éteinte) et scénarios (à cocher dans les entités locataire).
+- **Lumière** : section **Éclairages allumés** + **Tout éteindre**, puis lumières par pièce (lampe allumée / éteinte) et scénarios (à cocher dans les entités locataire).
 - **Accès** : porte, garage, portail, alarme (armer / désarmer), volets, sonnette (état), borne de recharge (lecture), chacun avec un pictogramme. La photo visio est sur l'accueil, pas ici.
 - **Son** : zones `media_player` (WiiM / Amp Sonos) : volume, pause / lecture, muet, tout couper. Options : jusqu'à 6 zones nommées (comme les TV). Sinon, l'onglet liste les lecteurs cochés. Pas de Spotify / source de la villa.
 - **Infos** : nom du réseau Wi-Fi, code voucher, code porte Keypad, et QR code du lien personnel Maison. Pas sur l'accueil.

@@ -411,6 +411,9 @@
       confirm_disarm_hint: "Les capteurs ne déclencheront plus l'alarme.",
       light_on: "Allumée",
       light_off: "Éteinte",
+      lights_on_section: "Éclairages allumés",
+      lights_on_empty: "Aucun éclairage allumé.",
+      lights_all_off: "Tout éteindre",
       water: "Eau",
       mute_all: "Tout couper",
       mute: "Muet",
@@ -531,6 +534,9 @@
       confirm_disarm_hint: "Sensors will no longer trigger the alarm.",
       light_on: "On",
       light_off: "Off",
+      lights_on_section: "Lights on",
+      lights_on_empty: "No lights are on.",
+      lights_all_off: "Turn all off",
       water: "Water",
       mute_all: "Mute all",
       mute: "Mute",
@@ -1441,6 +1447,29 @@
     return order.map((room) => ({ room, lights: buckets[room] }));
   }
 
+  function lightsOnNow() {
+    return ((state && state.lights) || []).filter((light) => Boolean(light && light.on));
+  }
+
+  function lightsOnSection() {
+    const lights = (state && state.lights) || [];
+    if (!lights.length) return "";
+    const onNow = lightsOnNow();
+    const cut =
+      onNow.length > 0
+        ? `<button class="access-action filled lights-cut" type="button" data-act="lights-cut">${escapeHtml(t("lights_all_off"))}</button>`
+        : "";
+    const body = onNow.length
+      ? `<div class="light-list">${onNow
+          .map((light) => lightRow(light, "light"))
+          .join("")}</div>`
+      : `<p class="lights-on-empty">${escapeHtml(t("lights_on_empty"))}</p>`;
+    return `${cut}<section class="light-room lights-on-block">
+      <p class="light-room-title">${escapeHtml(t("lights_on_section"))}</p>
+      ${body}
+    </section>`;
+  }
+
   function lightsSection() {
     const lights = (state && state.lights) || [];
     const scenes = (state && state.scenes) || [];
@@ -1468,7 +1497,7 @@
             .join("")}</div>
         </section>`
       : "";
-    return `${sceneRow}${lightBlocks}`;
+    return `${lightsOnSection()}${sceneRow}${lightBlocks}`;
   }
 
   function coverStatus(item) {
@@ -2251,6 +2280,12 @@
       commandEntity(coverListKey(gate.entity_id), gate.entity_id, "open", {
         open: true,
         state: "open",
+      });
+      return;
+    }
+    if (act === "lights-cut") {
+      lightsOnNow().forEach((item) => {
+        commandEntity("lights", item.entity_id, "off", { on: false });
       });
       return;
     }

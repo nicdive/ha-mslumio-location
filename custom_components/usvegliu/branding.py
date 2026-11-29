@@ -1,7 +1,8 @@
 """Guest-facing brand themes (U Svegliu vs 49 Ledbury).
 
-One codebase, two HA instances. The theme only changes copy, logos and
-CSS tokens in the Maison web app — UniFi / Cambium / stays stay shared.
+One codebase, one integration, multiple domiciles via config entries.
+Each entry picks a theme (copy, logos, CSS tokens) and optional
+``home_name``; UniFi / Cambium / stays stay per entry.
 """
 
 from __future__ import annotations

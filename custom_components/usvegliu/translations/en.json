@@ -265,7 +265,7 @@
     "step": {
       "init": {
         "title": "Usvegliu",
-        "description": "The API key is not edited here. Use Reconfigure to change it.",
+        "description": "Ordered for multi-home: identity (name, theme, locale, Wi‑Fi) → stays → guest entities → house → TV/Son → Wi‑Fi vouchers → access → journal.",
         "data": {
           "calendar_entity": "Reservation calendar",
           "lead_days": "Days before arrival",

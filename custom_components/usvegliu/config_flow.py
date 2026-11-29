@@ -179,9 +179,66 @@ def _default_guest_locale(defaults: Mapping[str, Any]) -> str:
     )
 
 
+def _entry_display_title(
+    options: Mapping[str, Any] | None,
+    connection: Mapping[str, Any] | None = None,
+) -> str:
+    """HA entry title: domicile name when set, else site / brand."""
+    from .branding import brand_from_options
+
+    opts = options or {}
+    data = connection or {}
+    home = str(opts.get(CONF_HOME_NAME) or "").strip()
+    if home:
+        return f"Usvegliu ({home})"
+    brand = brand_from_options(opts)
+    site = str(
+        data.get(CONF_SITE_NAME)
+        or data.get(CONF_SITE_ID)
+        or brand.get("name")
+        or "Maison"
+    ).strip()
+    return f"Usvegliu ({site})"
+
+
 def _house_schema(defaults: Mapping[str, Any]) -> vol.Schema:
+    """Options ordered for multi-home: identity → stays → devices → house → media → Wi‑Fi → access → journal."""
     return vol.Schema(
         {
+            # —— Identity (one domicile / brand) ——
+            vol.Optional(
+                CONF_HOME_NAME,
+                default=defaults.get(CONF_HOME_NAME, ""),
+            ): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),
+            vol.Required(
+                CONF_GUEST_THEME,
+                default=defaults.get(CONF_GUEST_THEME, DEFAULT_GUEST_THEME),
+            ): SelectSelector(
+                SelectSelectorConfig(
+                    options=[THEME_USVEGLIU, THEME_LEDBURY],
+                    translation_key="guest_theme",
+                    mode=SelectSelectorMode.DROPDOWN,
+                )
+            ),
+            vol.Required(
+                CONF_GUEST_LOCALE,
+                default=_default_guest_locale(defaults),
+            ): SelectSelector(
+                SelectSelectorConfig(
+                    options=list(GUEST_LOCALES),
+                    translation_key="guest_locale",
+                    mode=SelectSelectorMode.DROPDOWN,
+                )
+            ),
+            vol.Optional(
+                CONF_WIFI_SSID,
+                default=defaults.get(CONF_WIFI_SSID, DEFAULT_WIFI_SSID),
+            ): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),
+            vol.Optional(
+                CONF_GUEST_BASE_URL,
+                default=defaults.get(CONF_GUEST_BASE_URL, ""),
+            ): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),
+            # —— Calendar / stays ——
             vol.Required(
                 CONF_CALENDAR, default=defaults.get(CONF_CALENDAR, "")
             ): EntitySelector(EntitySelectorConfig(domain="calendar")),
@@ -189,20 +246,20 @@ def _house_schema(defaults: Mapping[str, Any]) -> vol.Schema:
                 CONF_LEAD_DAYS, default=defaults.get(CONF_LEAD_DAYS, DEFAULT_LEAD_DAYS)
             ): _number(0, 30),
             vol.Required(
-                CONF_DEVICE_LIMIT,
-                default=defaults.get(CONF_DEVICE_LIMIT, DEFAULT_DEVICE_LIMIT),
-            ): _number(1, 200),
-            vol.Required(
-                CONF_DOWNLOAD_MBPS,
-                default=defaults.get(CONF_DOWNLOAD_MBPS, DEFAULT_DOWNLOAD_MBPS),
-            ): _number(1, 10000),
-            vol.Required(
-                CONF_UPLOAD_MBPS,
-                default=defaults.get(CONF_UPLOAD_MBPS, DEFAULT_UPLOAD_MBPS),
-            ): _number(1, 10000),
-            vol.Required(
                 CONF_EXTRA_DAYS, default=defaults.get(CONF_EXTRA_DAYS, DEFAULT_EXTRA_DAYS)
             ): _number(0, 14),
+            vol.Required(
+                CONF_MAX_STAY_DAYS,
+                default=defaults.get(CONF_MAX_STAY_DAYS, DEFAULT_MAX_STAY_DAYS),
+            ): _number(1, 365),
+            vol.Required(
+                CONF_LOOKAHEAD_DAYS,
+                default=defaults.get(CONF_LOOKAHEAD_DAYS, DEFAULT_LOOKAHEAD_DAYS),
+            ): _number(7, 365),
+            vol.Required(
+                CONF_TITLE_BLOCKLIST,
+                default=defaults.get(CONF_TITLE_BLOCKLIST, DEFAULT_TITLE_BLOCKLIST),
+            ): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),
             vol.Required(
                 CONF_ACCESS_MODE,
                 default=defaults.get(CONF_ACCESS_MODE, ACCESS_PER_STAY),
@@ -213,6 +270,7 @@ def _house_schema(defaults: Mapping[str, Any]) -> vol.Schema:
                     mode=SelectSelectorMode.DROPDOWN,
                 )
             ),
+            # —— Guest equipment allow-list ——
             # Filterable HA entity picker (search). Bulk-add fills by domain;
             # remove chips afterward — no long checkbox wall.
             vol.Optional(
@@ -244,45 +302,7 @@ def _house_schema(defaults: Mapping[str, Any]) -> vol.Schema:
                 CONF_ALLOW_REMOTE,
                 default=defaults.get(CONF_ALLOW_REMOTE, False),
             ): BooleanSelector(),
-            vol.Optional(
-                CONF_NOTIFY_SERVICE, default=defaults.get(CONF_NOTIFY_SERVICE, "")
-            ): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),
-            vol.Optional(
-                CONF_GUEST_MAIL_SERVICE,
-                default=defaults.get(CONF_GUEST_MAIL_SERVICE, ""),
-            ): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),
-            vol.Required(
-                CONF_GUEST_MAIL_DAYS,
-                default=defaults.get(CONF_GUEST_MAIL_DAYS, DEFAULT_GUEST_MAIL_DAYS),
-            ): _number(0, 30),
-            vol.Optional(
-                CONF_GUEST_BASE_URL,
-                default=defaults.get(CONF_GUEST_BASE_URL, ""),
-            ): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),
-            vol.Required(
-                CONF_GUEST_THEME,
-                default=defaults.get(CONF_GUEST_THEME, DEFAULT_GUEST_THEME),
-            ): SelectSelector(
-                SelectSelectorConfig(
-                    options=[THEME_USVEGLIU, THEME_LEDBURY],
-                    translation_key="guest_theme",
-                    mode=SelectSelectorMode.DROPDOWN,
-                )
-            ),
-            vol.Required(
-                CONF_GUEST_LOCALE,
-                default=_default_guest_locale(defaults),
-            ): SelectSelector(
-                SelectSelectorConfig(
-                    options=list(GUEST_LOCALES),
-                    translation_key="guest_locale",
-                    mode=SelectSelectorMode.DROPDOWN,
-                )
-            ),
-            vol.Optional(
-                CONF_WIFI_SSID,
-                default=defaults.get(CONF_WIFI_SSID, DEFAULT_WIFI_SSID),
-            ): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),
+            # —— House telemetry ——
             **_optional_entity_field(
                 CONF_HOUSE_MODE_ENTITY,
                 defaults,
@@ -293,34 +313,16 @@ def _house_schema(defaults: Mapping[str, Any]) -> vol.Schema:
             ),
             **_optional_entity_field(CONF_POOL_TEMPERATURE, defaults, ["sensor"]),
             **_optional_entity_field(CONF_POOL_PH, defaults, ["sensor"]),
-            **_guest_tv_fields(defaults),
-            **_guest_sound_fields(defaults),
             vol.Optional(
                 CONF_ALARM_CODE, default=""
             ): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
-            vol.Required(
-                CONF_JOURNAL_PATH,
-                default=defaults.get(CONF_JOURNAL_PATH, DEFAULT_JOURNAL_PATH),
-            ): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),
-            vol.Required(
-                CONF_TITLE_BLOCKLIST,
-                default=defaults.get(CONF_TITLE_BLOCKLIST, DEFAULT_TITLE_BLOCKLIST),
-            ): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),
-            vol.Required(
-                CONF_MAX_STAY_DAYS,
-                default=defaults.get(CONF_MAX_STAY_DAYS, DEFAULT_MAX_STAY_DAYS),
-            ): _number(1, 365),
-            vol.Required(
-                CONF_LOOKAHEAD_DAYS,
-                default=defaults.get(CONF_LOOKAHEAD_DAYS, DEFAULT_LOOKAHEAD_DAYS),
-            ): _number(7, 365),
+            # —— Maison media (TV + Son) ——
+            **_guest_tv_fields(defaults),
+            **_guest_sound_fields(defaults),
+            # —— Wi‑Fi vouchers / portal ——
             vol.Required(
                 CONF_ENABLE_VOUCHERS, default=defaults.get(CONF_ENABLE_VOUCHERS, True)
             ): BooleanSelector(),
-            vol.Optional(
-                CONF_HOME_NAME,
-                default=defaults.get(CONF_HOME_NAME, ""),
-            ): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),
             vol.Required(
                 CONF_VOUCHER_PROVIDER,
                 default=defaults.get(CONF_VOUCHER_PROVIDER, DEFAULT_VOUCHER_PROVIDER),
@@ -336,6 +338,18 @@ def _house_schema(defaults: Mapping[str, Any]) -> vol.Schema:
                     mode=SelectSelectorMode.DROPDOWN,
                 )
             ),
+            vol.Required(
+                CONF_DEVICE_LIMIT,
+                default=defaults.get(CONF_DEVICE_LIMIT, DEFAULT_DEVICE_LIMIT),
+            ): _number(1, 200),
+            vol.Required(
+                CONF_DOWNLOAD_MBPS,
+                default=defaults.get(CONF_DOWNLOAD_MBPS, DEFAULT_DOWNLOAD_MBPS),
+            ): _number(1, 10000),
+            vol.Required(
+                CONF_UPLOAD_MBPS,
+                default=defaults.get(CONF_UPLOAD_MBPS, DEFAULT_UPLOAD_MBPS),
+            ): _number(1, 10000),
             vol.Optional(
                 CONF_CAMBIUM_CLIENT_ID,
                 default=defaults.get(CONF_CAMBIUM_CLIENT_ID, ""),
@@ -375,6 +389,7 @@ def _house_schema(defaults: Mapping[str, Any]) -> vol.Schema:
             vol.Optional(
                 CONF_MANUAL_WIFI_CODE, default=""
             ): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+            # —— Access / Nuki / print ——
             vol.Required(
                 CONF_ENABLE_ACCESS, default=defaults.get(CONF_ENABLE_ACCESS, True)
             ): BooleanSelector(),
@@ -392,6 +407,22 @@ def _house_schema(defaults: Mapping[str, Any]) -> vol.Schema:
             vol.Required(
                 CONF_PRINT_EVENT, default=defaults.get(CONF_PRINT_EVENT, False)
             ): BooleanSelector(),
+            # —— Notify / guest mail / journal ——
+            vol.Optional(
+                CONF_NOTIFY_SERVICE, default=defaults.get(CONF_NOTIFY_SERVICE, "")
+            ): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),
+            vol.Optional(
+                CONF_GUEST_MAIL_SERVICE,
+                default=defaults.get(CONF_GUEST_MAIL_SERVICE, ""),
+            ): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),
+            vol.Required(
+                CONF_GUEST_MAIL_DAYS,
+                default=defaults.get(CONF_GUEST_MAIL_DAYS, DEFAULT_GUEST_MAIL_DAYS),
+            ): _number(0, 30),
+            vol.Required(
+                CONF_JOURNAL_PATH,
+                default=defaults.get(CONF_JOURNAL_PATH, DEFAULT_JOURNAL_PATH),
+            ): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),
         }
     )
 
@@ -927,10 +958,8 @@ class UsvegliuConfigFlow(ConfigFlow, domain=DOMAIN):
                     data_schema=_house_schema({**self._house_defaults, **user_input}),
                     errors={"base": error},
                 )
-            site = str(self._connection.get(CONF_SITE_NAME) or "Maison")
-            title = f"Usvegliu ({site})"
             return self.async_create_entry(
-                title=title,
+                title=_entry_display_title(options, self._connection),
                 data=self._connection,
                 options=options,
             )
@@ -1076,6 +1105,11 @@ class UsvegliuOptionsFlow(OptionsFlow):
                     step_id="init",
                     data_schema=_house_schema(user_input),
                     errors={"base": error},
+                )
+            title = _entry_display_title(options, self.config_entry.data)
+            if title != self.config_entry.title:
+                self.hass.config_entries.async_update_entry(
+                    self.config_entry, title=title
                 )
             return self.async_create_entry(title="", data=options)
         return self.async_show_form(

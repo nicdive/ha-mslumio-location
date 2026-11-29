@@ -150,3 +150,11 @@ def test_ledbury_logo_assets_ship():
     ).read_text(encoding="utf-8")
     assert '"manual": "Voucher manuel (sans API)"' in strings
     assert '"step": {\n      "manual"' in strings or '"manual": {' in strings
+
+
+def test_home_name_overrides_brand_display():
+    brand = brand_from_options(
+        {"guest_theme": "ledbury", "home_name": "49 Ledbury Road"}
+    )
+    assert brand["name"] == "49 Ledbury Road"
+    assert brand["welcome_house"] == "49 Ledbury Road"
