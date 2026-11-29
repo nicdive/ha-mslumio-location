@@ -533,6 +533,10 @@ def _settings_markdown(entity_id: str, *, locale: str = "fr") -> str:
         f"- {t(locale, 'settings_guest_mail')} : "
         f"`{{{{ a.guest_mail_service or '{disabled}' }}}}` "
         f"(J−{{{{ a.guest_mail_days }}}})\n"
+        f"- {t(locale, 'settings_guest_mail_target')} : "
+        f"`{{{{ a.guest_mail_target or 'guest' }}}}`\n"
+        f"- {t(locale, 'settings_concierge_email')} : "
+        f"`{{{{ a.concierge_email or '{dash}' }}}}`\n"
         f"- {t(locale, 'settings_print')} : "
         f"**{{{{ '{yes}' if a.print_event else '{no}' }}}}**\n"
     )

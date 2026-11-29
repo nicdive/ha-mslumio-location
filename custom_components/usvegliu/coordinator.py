@@ -45,8 +45,11 @@ from .const import (
     CONF_NUKI_TOKEN,
     CONF_EXTRA_DAYS,
     CONF_GUEST_BASE_URL,
+    CONF_CONCIERGE_EMAIL,
     CONF_GUEST_MAIL_DAYS,
     CONF_GUEST_MAIL_SERVICE,
+    CONF_GUEST_MAIL_TARGET,
+    DEFAULT_GUEST_MAIL_TARGET,
     CONF_WIFI_SSID,
     DEFAULT_WIFI_SSID,
     CONF_ALARM_CODE,
@@ -109,6 +112,7 @@ from .guest_session import (
     find_record_by_token,
     generate_guest_token,
     guest_path,
+    concierge_forward_prefix,
     guest_welcome_message,
     house_path,
     issued_account_view,
@@ -117,6 +121,7 @@ from .guest_session import (
     select_active_stay,
     stay_is_open,
     welcome_mail_due,
+    welcome_mail_targets,
 )
 from .journal import Journal, JournalPathError, resolve_journal_path
 from .planning import (
@@ -861,6 +866,8 @@ class UsvegliuRuntime:
             "guest_mail_days": self._option_int(
                 CONF_GUEST_MAIL_DAYS, DEFAULT_GUEST_MAIL_DAYS
             ),
+            "guest_mail_target": self.guest_mail_target_mode(),
+            "concierge_email": self.concierge_email(),
             "print_event": bool(options.get(CONF_PRINT_EVENT, False)),
             "guest_base_url": str(options.get(CONF_GUEST_BASE_URL) or ""),
             "guest_theme": self.guest_brand()["id"],
@@ -1163,6 +1170,15 @@ class UsvegliuRuntime:
             if previous and previous.casefold() != email.casefold():
                 record.pop("welcome_mail_sent", None)
 
+    def guest_mail_target_mode(self) -> str:
+        mode = str(
+            self.entry.options.get(CONF_GUEST_MAIL_TARGET) or DEFAULT_GUEST_MAIL_TARGET
+        ).strip()
+        return mode or DEFAULT_GUEST_MAIL_TARGET
+
+    def concierge_email(self) -> str:
+        return str(self.entry.options.get(CONF_CONCIERGE_EMAIL) or "").strip()
+
     async def _async_send_due_welcome_mail(
         self, now: Any, *, force_keys: set[str]
     ) -> None:
@@ -1170,6 +1186,8 @@ class UsvegliuRuntime:
         if not service:
             return
         days = self._option_int(CONF_GUEST_MAIL_DAYS, DEFAULT_GUEST_MAIL_DAYS)
+        mode = self.guest_mail_target_mode()
+        desk = self.concierge_email()
         # Auto UniFi/Cambium/portal: wait for a stay code. Manual: fallback OK.
         auto_vouchers = (
             self.voucher_provider() != VOUCHER_PROVIDER_MANUAL
@@ -1179,11 +1197,18 @@ class UsvegliuRuntime:
         for key, record in list(self._stays.items()):
             if record.get("preview"):
                 continue
-            email = str(record.get("guest_email") or "").strip()
-            if not email:
+            guest_email = str(record.get("guest_email") or "").strip()
+            targets = welcome_mail_targets(
+                guest_email=guest_email,
+                target_mode=mode,
+                concierge_email=desk,
+            )
+            if not targets:
                 continue
             forced = key in force_keys
-            if not forced and not welcome_mail_due(record, now, days=days):
+            if not forced and not welcome_mail_due(
+                record, now, days=days, has_recipient=True
+            ):
                 continue
             if auto_vouchers and not record.get("voucher_code") and not record.get(
                 "voucher_revoked"
@@ -1200,6 +1225,7 @@ class UsvegliuRuntime:
             include_pin = self.nuki_pin_option()
             brand = self.guest_brand()
             stay_code = self.stay_wifi_code(record)
+            locale = str(brand.get("locale") or "fr")
             body = guest_welcome_message(
                 guest=str(record.get("guest") or ""),
                 check_in=str(record.get("check_in") or ""),
@@ -1215,19 +1241,33 @@ class UsvegliuRuntime:
                 preview=False,
                 house_name=brand["welcome_house"],
                 team_name=brand["team"],
-                locale=str(brand.get("locale") or "fr"),
+                locale=locale,
             )
             try:
-                await self.hass.services.async_call(
-                    "notify",
-                    _notify_service_name(service),
-                    {
-                        "title": brand["name"],
-                        "message": body,
-                        "target": [email],
-                    },
-                    blocking=True,
-                )
+                notify = _notify_service_name(service)
+                desk_fold = desk.casefold() if desk else ""
+                for addr in targets:
+                    to_desk = bool(desk_fold) and addr.casefold() == desk_fold
+                    message = body
+                    if to_desk:
+                        message = (
+                            concierge_forward_prefix(
+                                guest=str(record.get("guest") or ""),
+                                guest_email=guest_email or None,
+                                locale=locale,
+                            )
+                            + body
+                        )
+                    await self.hass.services.async_call(
+                        "notify",
+                        notify,
+                        {
+                            "title": brand["name"],
+                            "message": message,
+                            "target": [addr],
+                        },
+                        blocking=True,
+                    )
             except Exception:  # noqa: BLE001
                 _LOGGER.exception("Guest welcome mail failed")
                 continue
@@ -1240,7 +1280,7 @@ class UsvegliuRuntime:
                     "locataire": str(record.get("guest") or ""),
                     "debut": str(record.get("check_in") or ""),
                     "fin": str(record.get("check_out") or ""),
-                    "detail": "mail_accueil",
+                    "detail": f"mail_accueil:{mode}",
                 }
             )
         if sent_any:

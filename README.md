@@ -153,7 +153,9 @@ Le formulaire demande ensuite :
 | Comptes | Un par séjour | Ou un compte `locataire` dont le mot de passe change quand plus aucun séjour n'est actif, puis au suivant. |
 | Entités et appareils | listes vides | Tout domaine. Seules ces entités (et toutes les entités des appareils choisis) sont lisibles et commandables. Caméra, serrure et alarme exigent une case de confirmation. |
 | Accès internet | désactivé | Pendant le séjour seulement, le compte n'est plus « local uniquement ». Rien n'est ouvert sur le réseau : Home Assistant doit déjà être joignable de l'extérieur. |
-| Mail locataire | vide | Service `notify` SMTP (ex. `notify.smtp`). Vide = pas d'envoi auto, le message reste à copier sur la Console. Distinct de la notification propriétaire. |
+| Mail locataire | vide | Service `notify` SMTP HA (ex. `notify.smtp_usvegliu`). Usvegliu n'embarque pas SMTP : il appelle ce service. Vide = copie manuelle sur la Console. Distinct de la notification propriétaire. Guide : [docs/guest-mail.md](docs/guest-mail.md). |
+| Destinataire du mail | Locataire | Locataire (calendrier) · Conciergerie (boîte fixe qui relaie) · Les deux. |
+| E-mail conciergerie | vide | Obligatoire si destinataire = Conciergerie ou Les deux. |
 | Jours avant le mail | 2 | Envoi du message d'accueil (lien Maison, Wi-Fi, code porte) ce nombre de jours avant l'arrivée, une fois les codes créés (J−3 par défaut). |
 | Journal | `usvegliu/journal.csv` | Sous le dossier de configuration, ou un dossier média. |
 | Titres ignorés | `not available`, `indisponible`, `fermé`, … | Les blocages Airbnb / Booking ne deviennent pas des vouchers. |
@@ -307,7 +309,7 @@ Le magasin interne (`.storage/usvegliu.<entrée>`) est privé. Il sert à ne pas
 
 À chaque nouveau code ou mot de passe : notification persistante `Usvegliu — <locataire>`. Un service `notify.…` optionnel reçoit le même texte (beaucoup de notifiers recopient le message dans le log : ne l'activer que si ce log reste privé). La notification peut être fermée : le capteur **Séjours actifs** (appareil Usvegliu) reste la liste de travail tant que le séjour est ouvert.
 
-Le **mail locataire** est un autre service (`notify.smtp` typiquement). J−2 avant l'arrivée, Usvegliu y envoie le message d'accueil (lien Maison, SSID, code Wi-Fi, code porte s'il est activé) à l'adresse lue dans la description du calendrier. Les adresses des plateformes (Airbnb, Booking, Vrbo…) sont ignorées. Sans adresse ou sans SMTP, copiez le bloc **Message à envoyer** sur la Console. `usvegliu.renvoyer_notification` renvoie aussi ce mail, même avant J−2. Si le Keypad est activé, le mail attend que le PIN existe.
+Le **mail locataire** repose sur un service SMTP Home Assistant (`notify.smtp_…`). J−2 avant l'arrivée, Usvegliu envoie le message d'accueil (lien Maison, SSID, code Wi-Fi, code porte s'il est activé) au **locataire**, à la **conciergerie**, ou aux **deux** (Options). L'adresse guest vient de la description du calendrier ; la conciergerie est une boîte fixe. Les adresses Airbnb / Booking / Vrbo sont ignorées. Sans destinataire utilisable ou sans SMTP, copiez le bloc **Message à envoyer** sur la Console. `usvegliu.renvoyer_notification` renvoie aussi ce mail, même avant J−2. Si le Keypad est activé, le mail attend que le PIN existe. Détail : [docs/guest-mail.md](docs/guest-mail.md).
 
 L'impression n'est pas faite par l'intégration. Service `usvegliu.imprimer_voucher` (ou la case « événement d'impression », désactivée par défaut) : événement `usvegliu_print_voucher` avec le code en clair, pour une automatisation qui imprime. Cet événement peut apparaître dans les traces d'automatisation. Le laisser désactivé si personne n'imprime.
 

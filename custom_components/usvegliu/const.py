@@ -54,6 +54,17 @@ CONF_CONFIRM_SENSITIVE: Final = "confirm_sensitive"
 CONF_NOTIFY_SERVICE: Final = "notify_service"
 CONF_GUEST_MAIL_SERVICE: Final = "guest_mail_service"
 CONF_GUEST_MAIL_DAYS: Final = "guest_mail_days"
+CONF_GUEST_MAIL_TARGET: Final = "guest_mail_target"
+CONF_CONCIERGE_EMAIL: Final = "concierge_email"
+GUEST_MAIL_TARGET_GUEST: Final = "guest"
+GUEST_MAIL_TARGET_CONCIERGE: Final = "concierge"
+GUEST_MAIL_TARGET_BOTH: Final = "both"
+GUEST_MAIL_TARGETS: Final = (
+    GUEST_MAIL_TARGET_GUEST,
+    GUEST_MAIL_TARGET_CONCIERGE,
+    GUEST_MAIL_TARGET_BOTH,
+)
+DEFAULT_GUEST_MAIL_TARGET: Final = GUEST_MAIL_TARGET_GUEST
 CONF_JOURNAL_PATH: Final = "journal_path"
 CONF_PRINT_EVENT: Final = "print_event"
 CONF_ENABLE_VOUCHERS: Final = "enable_vouchers"

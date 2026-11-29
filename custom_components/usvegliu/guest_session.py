@@ -280,11 +280,53 @@ def guest_first_name(guest: str) -> str:
     return str(guest or "").strip().split()[0] if str(guest or "").strip() else ""
 
 
-def welcome_mail_due(record: dict[str, Any], now: datetime, *, days: int) -> bool:
+def welcome_mail_targets(
+    *,
+    guest_email: str | None,
+    target_mode: str | None,
+    concierge_email: str | None,
+) -> list[str]:
+    """Resolve SMTP ``target`` addresses for the welcome mail.
+
+    ``guest`` — calendar address only.
+    ``concierge`` — fixed concierge inbox (they relay to the guest).
+    ``both`` — guest + concierge when both are set.
+    """
+    from .const import (
+        DEFAULT_GUEST_MAIL_TARGET,
+        GUEST_MAIL_TARGET_BOTH,
+        GUEST_MAIL_TARGET_CONCIERGE,
+        GUEST_MAIL_TARGET_GUEST,
+        GUEST_MAIL_TARGETS,
+    )
+
+    mode = str(target_mode or DEFAULT_GUEST_MAIL_TARGET).strip().casefold()
+    if mode not in GUEST_MAIL_TARGETS:
+        mode = DEFAULT_GUEST_MAIL_TARGET
+    guest = str(guest_email or "").strip()
+    desk = str(concierge_email or "").strip()
+    out: list[str] = []
+    if mode in {GUEST_MAIL_TARGET_GUEST, GUEST_MAIL_TARGET_BOTH} and guest:
+        out.append(guest)
+    if mode in {GUEST_MAIL_TARGET_CONCIERGE, GUEST_MAIL_TARGET_BOTH} and desk:
+        if desk.casefold() not in {addr.casefold() for addr in out}:
+            out.append(desk)
+    return out
+
+
+def welcome_mail_due(
+    record: dict[str, Any],
+    now: datetime,
+    *,
+    days: int,
+    has_recipient: bool | None = None,
+) -> bool:
     """True when the guest welcome mail should go out (once, from J−days)."""
     if record.get("preview") or record.get("welcome_mail_sent"):
         return False
-    if not str(record.get("guest_email") or "").strip():
+    if has_recipient is None:
+        has_recipient = bool(str(record.get("guest_email") or "").strip())
+    if not has_recipient:
         return False
     start = _parse_stay_date(str(record.get("check_in") or ""))
     if start is None:
@@ -302,6 +344,29 @@ def welcome_mail_due(record: dict[str, Any], now: datetime, *, days: int) -> boo
         if now >= end:
             return False
     return True
+
+
+def concierge_forward_prefix(
+    *,
+    guest: str,
+    guest_email: str | None,
+    locale: str | None = None,
+) -> str:
+    """Short header when the welcome note is mailed to a concierge desk."""
+    from .console_i18n import normalize_console_locale
+
+    lang = normalize_console_locale(locale)
+    name = guest_first_name(guest) or str(guest or "").strip() or ("guest" if lang == "en" else "locataire")
+    email = str(guest_email or "").strip()
+    if lang == "en":
+        line = f"Please forward to {name}"
+        if email:
+            line += f" ({email})"
+        return f"{line}.\n\n"
+    line = f"À transmettre à {name}"
+    if email:
+        line += f" ({email})"
+    return f"{line}.\n\n"
 
 
 def guest_welcome_message(

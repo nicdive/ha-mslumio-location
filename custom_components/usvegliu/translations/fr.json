@@ -340,10 +340,12 @@
           "guest_sound_5_name": "Nom zone son 5",
           "guest_sound_5_player": "Zone son 5 — lecteur",
           "guest_sound_6_name": "Nom zone son 6",
-          "guest_sound_6_player": "Zone son 6 — lecteur"
+          "guest_sound_6_player": "Zone son 6 — lecteur",
+          "guest_mail_target": "Destinataire du mail d'accueil",
+          "concierge_email": "E-mail conciergerie"
         },
         "data_description": {
-          "guest_mail_service": "Ex. notify.smtp. Vide = copier le message à la main.",
+          "guest_mail_service": "Ex. notify.smtp_usvegliu. Repose sur l'intégration SMTP de Home Assistant. Vide = copier le message à la main sur la Console.",
           "guest_mail_days": "Envoi du mail d'accueil ce nombre de jours avant l'arrivée. Défaut : 2.",
           "extra_days": "Le voucher reste ces jours après le départ, puis il est retiré. Le lien Maison s'arrête à la fin du jour de départ.",
           "allow_remote": "À activer pour un essai du compte HA via Tailscale : une IP 100.x n'est pas locale, le frontend reste alors sur « Chargement des données ».",
@@ -397,7 +399,9 @@
           "guest_sound_5_name": "Libellé Maison pour la zone son 5 (ex. Salon, Terrasse).",
           "guest_sound_5_player": "media_player WiiM / Sonos / Amp à exposer sous Son.",
           "guest_sound_6_name": "Libellé Maison pour la zone son 6 (ex. Salon, Terrasse).",
-          "guest_sound_6_player": "media_player WiiM / Sonos / Amp à exposer sous Son."
+          "guest_sound_6_player": "media_player WiiM / Sonos / Amp à exposer sous Son.",
+          "guest_mail_target": "Locataire = adresse lue dans le calendrier. Conciergerie = boîte fixe qui relaie le message. Les deux = envoi au locataire et à la conciergerie.",
+          "concierge_email": "Adresse de l'organisme de conciergerie. Obligatoire si le destinataire est Conciergerie ou Les deux."
         }
       }
     },
@@ -452,6 +456,13 @@
       "options": {
         "fr": "Français",
         "en": "English"
+      }
+    },
+    "guest_mail_target": {
+      "options": {
+        "guest": "Locataire",
+        "concierge": "Conciergerie",
+        "both": "Locataire et conciergerie"
       }
     }
   },

@@ -340,10 +340,12 @@
           "guest_sound_5_name": "Sound zone 5 name",
           "guest_sound_5_player": "Sound zone 5 — player",
           "guest_sound_6_name": "Sound zone 6 name",
-          "guest_sound_6_player": "Sound zone 6 — player"
+          "guest_sound_6_player": "Sound zone 6 — player",
+          "guest_mail_target": "Welcome mail recipient",
+          "concierge_email": "Concierge email"
         },
         "data_description": {
-          "guest_mail_service": "e.g. notify.smtp. Empty = copy the note by hand.",
+          "guest_mail_service": "E.g. notify.smtp_usvegliu. Uses Home Assistant SMTP notify. Empty = copy the message by hand from the Console.",
           "guest_mail_days": "Send the welcome mail this many days before arrival. Default: 2.",
           "extra_days": "The voucher stays these days after departure, then it is deleted. The Maison link stops at the end of departure day.",
           "allow_remote": "Turn this on to try the HA account over Tailscale: a 100.x address is not local, so the frontend stays on Loading data.",
@@ -397,7 +399,9 @@
           "guest_sound_5_name": "Maison label for sound zone 5 (e.g. Living, Terrace).",
           "guest_sound_5_player": "WiiM / Sonos / Amp media_player to show under Sound.",
           "guest_sound_6_name": "Maison label for sound zone 6 (e.g. Living, Terrace).",
-          "guest_sound_6_player": "WiiM / Sonos / Amp media_player to show under Sound."
+          "guest_sound_6_player": "WiiM / Sonos / Amp media_player to show under Sound.",
+          "guest_mail_target": "Guest = address from the calendar. Concierge = fixed inbox that relays the note. Both = guest and concierge.",
+          "concierge_email": "Concierge organisation inbox. Required when recipient is Concierge or Both."
         }
       }
     },
@@ -452,6 +456,13 @@
         "binary_sensor": "binary_sensor",
         "sensor": "sensor",
         "event": "event"
+      }
+    },
+    "guest_mail_target": {
+      "options": {
+        "guest": "Guest",
+        "concierge": "Concierge",
+        "both": "Guest and concierge"
       }
     }
   },

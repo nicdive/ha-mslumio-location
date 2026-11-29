@@ -36,6 +36,7 @@ SECRET_KEYS: frozenset[str] = frozenset(
         "qr_svg",
         "message_invite",
         "guest_email",
+        "concierge_email",
         "email",
         "access_token",
         "refresh_token",

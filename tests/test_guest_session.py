@@ -29,7 +29,9 @@ from custom_components.usvegliu.guest_session import (
     issued_account_view,
     stay_console_role,
     stay_view_path,
+    concierge_forward_prefix,
     welcome_mail_due,
+    welcome_mail_targets,
     map_fan_modes,
     open_issued_records,
     pick_hvac_on,
@@ -616,3 +618,57 @@ def test_public_url_uses_s_path():
         "https://www.usvegliu.fr/s/Ab3"
     )
     assert public_guest_url("", "Ab3") == "/usvegliu/s/Ab3"
+
+
+def test_welcome_mail_targets_guest_concierge_both():
+    assert welcome_mail_targets(
+        guest_email="ada@villa.fr",
+        target_mode="guest",
+        concierge_email="desk@agency.com",
+    ) == ["ada@villa.fr"]
+    assert welcome_mail_targets(
+        guest_email="ada@villa.fr",
+        target_mode="concierge",
+        concierge_email="desk@agency.com",
+    ) == ["desk@agency.com"]
+    assert welcome_mail_targets(
+        guest_email="ada@villa.fr",
+        target_mode="both",
+        concierge_email="desk@agency.com",
+    ) == ["ada@villa.fr", "desk@agency.com"]
+    assert welcome_mail_targets(
+        guest_email="",
+        target_mode="concierge",
+        concierge_email="desk@agency.com",
+    ) == ["desk@agency.com"]
+    assert welcome_mail_targets(
+        guest_email="",
+        target_mode="guest",
+        concierge_email="desk@agency.com",
+    ) == []
+
+
+def test_welcome_mail_due_allows_concierge_without_guest_email():
+    record = {
+        "guest_email": "",
+        "check_in": "2026-07-10T00:00:00+00:00",
+        "check_out": "2026-07-17T00:00:00+00:00",
+    }
+    assert welcome_mail_due(
+        record, datetime(2026, 7, 9, tzinfo=UTC), days=2, has_recipient=True
+    ) is True
+    assert welcome_mail_due(
+        record, datetime(2026, 7, 9, tzinfo=UTC), days=2
+    ) is False
+
+
+def test_concierge_forward_prefix_mentions_guest():
+    fr = concierge_forward_prefix(
+        guest="Ada Lovelace", guest_email="ada@villa.fr", locale="fr"
+    )
+    assert "À transmettre à Ada" in fr
+    assert "ada@villa.fr" in fr
+    en = concierge_forward_prefix(
+        guest="Ada Lovelace", guest_email=None, locale="en"
+    )
+    assert "Please forward to Ada" in en

@@ -12,6 +12,7 @@ Le schéma est [SemVer](https://semver.org/lang/fr/) : MAJEUR.MINEUR.CORRECTIF.
 - Options **6 zones son** nommées (WiiM / Sonos / `media_player`) : libellés Maison sous **Son**, même schéma que les TV guest ; sans zone configurée, l’allow-list speakers reste inchangée.
 - Maison **Lumière** : section **Éclairages allumés** + bouton **Tout éteindre** (même geste que Son → Tout couper), sans changer le style validé.
 - Options / Console réordonnés pour multi-domiciles : identité (`home_name`, thème, langue, SSID) en tête ; titre d’entrée HA aligné sur le nom du domicile.
+- Mail d’accueil : destinataire **locataire**, **conciergerie** (relais) ou **les deux** ; doc prod SMTP HA ([guest-mail](docs/guest-mail.md)).
 - Docs : [Cambium portail Ledbury](docs/ledbury-cambium-portal.md), [WiiM Pro AirPlay / Son](docs/ledbury-wiim.md).
 
 [0.8.0]: https://github.com/nicdive/ha-mslumio-location/compare/v0.7.5...HEAD

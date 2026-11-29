@@ -60,8 +60,12 @@ from .const import (
     CONF_EXTRA_DAYS,
     CONF_GUEST_BASE_URL,
     CONF_GUEST_LOCALE,
+    CONF_CONCIERGE_EMAIL,
     CONF_GUEST_MAIL_DAYS,
     CONF_GUEST_MAIL_SERVICE,
+    CONF_GUEST_MAIL_TARGET,
+    DEFAULT_GUEST_MAIL_TARGET,
+    GUEST_MAIL_TARGETS,
     CONF_GUEST_THEME,
     CONF_WIFI_SSID,
     DEFAULT_GUEST_LOCALE,
@@ -420,6 +424,20 @@ def _house_schema(defaults: Mapping[str, Any]) -> vol.Schema:
                 default=defaults.get(CONF_GUEST_MAIL_DAYS, DEFAULT_GUEST_MAIL_DAYS),
             ): _number(0, 30),
             vol.Required(
+                CONF_GUEST_MAIL_TARGET,
+                default=defaults.get(CONF_GUEST_MAIL_TARGET, DEFAULT_GUEST_MAIL_TARGET),
+            ): SelectSelector(
+                SelectSelectorConfig(
+                    options=list(GUEST_MAIL_TARGETS),
+                    translation_key="guest_mail_target",
+                    mode=SelectSelectorMode.DROPDOWN,
+                )
+            ),
+            vol.Optional(
+                CONF_CONCIERGE_EMAIL,
+                default=defaults.get(CONF_CONCIERGE_EMAIL, ""),
+            ): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),
+            vol.Required(
                 CONF_JOURNAL_PATH,
                 default=defaults.get(CONF_JOURNAL_PATH, DEFAULT_JOURNAL_PATH),
             ): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),
@@ -469,6 +487,15 @@ def _clean_options(
     cleaned[CONF_NOTIFY_SERVICE] = str(cleaned.get(CONF_NOTIFY_SERVICE) or "").strip()
     cleaned[CONF_GUEST_MAIL_SERVICE] = str(
         cleaned.get(CONF_GUEST_MAIL_SERVICE) or ""
+    ).strip()
+    mode = str(
+        cleaned.get(CONF_GUEST_MAIL_TARGET) or DEFAULT_GUEST_MAIL_TARGET
+    ).strip()
+    cleaned[CONF_GUEST_MAIL_TARGET] = (
+        mode if mode in GUEST_MAIL_TARGETS else DEFAULT_GUEST_MAIL_TARGET
+    )
+    cleaned[CONF_CONCIERGE_EMAIL] = str(
+        cleaned.get(CONF_CONCIERGE_EMAIL) or ""
     ).strip()
     cleaned[CONF_GUEST_BASE_URL] = str(cleaned.get(CONF_GUEST_BASE_URL) or "").strip()
     from .branding import normalize_guest_locale, normalize_guest_theme
