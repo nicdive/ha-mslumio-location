@@ -73,9 +73,9 @@
 
   function speakerMuteIcon(muted) {
     const mark = muted
-      ? '<path d="M15.6 8.2 L20.8 15.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>'
+      ? '<path d="M16.4 8.6 L21.2 15.4 M21.2 8.6 L16.4 15.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'
       : '<path d="M15.4 9.2 C16.8 10.4 16.8 13.6 15.4 14.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M17.4 7.2 C19.8 9.2 19.8 14.8 17.4 16.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>';
-    return `<svg class="sound-mute-icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.6 9 H8.4 L13 4.8 V19.2 L8.4 15 H4.6 Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>${mark}</svg>`;
+    return `<svg class="sound-mute-icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.8 9 H7.6 L12.4 4.6 V19.4 L7.6 15 H3.8 Z" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/>${mark}</svg>`;
   }
 
   function speakerMuteButton(item, act) {

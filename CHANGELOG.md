@@ -7,7 +7,7 @@ Le schéma est [SemVer](https://semver.org/lang/fr/) : MAJEUR.MINEUR.CORRECTIF.
 ## [0.8.2] — 2026-12-21
 
 ### Modifié
-- Maison **Son** et télécommande TV : le bouton mute montre un haut-parleur. Ondes visibles quand le son est ouvert, haut-parleur barré quand la zone est muette. Un tap bascule l’un vers l’autre.
+- Maison **Son** et télécommande TV : le bouton mute montre un haut-parleur. Ondes visibles quand le son est ouvert, haut-parleur avec une croix quand la zone est muette. Un tap bascule l’un vers l’autre.
 
 [0.8.2]: https://github.com/nicdive/ha-mslumio-location/compare/v0.8.1...HEAD
 
