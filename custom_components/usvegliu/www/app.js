@@ -71,6 +71,19 @@
     return n % 1 === 0 ? String(n) : n.toFixed(1);
   }
 
+  function speakerMuteIcon(muted) {
+    const mark = muted
+      ? '<path d="M15.6 8.2 L20.8 15.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>'
+      : '<path d="M15.4 9.2 C16.8 10.4 16.8 13.6 15.4 14.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M17.4 7.2 C19.8 9.2 19.8 14.8 17.4 16.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>';
+    return `<svg class="sound-mute-icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.6 9 H8.4 L13 4.8 V19.2 L8.4 15 H4.6 Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>${mark}</svg>`;
+  }
+
+  function speakerMuteButton(item, act) {
+    const muted = Boolean(item && item.muted);
+    const label = muted ? t("unmute") : t("mute");
+    return `<button class="sound-mute${muted ? " is-muted" : ""}" type="button" data-act="${escapeAttr(act)}" data-id="${escapeAttr(item.entity_id)}" data-cmd="${muted ? "unmute" : "mute"}" aria-label="${escapeAttr(label)}" aria-pressed="${muted ? "true" : "false"}">${speakerMuteIcon(muted)}</button>`;
+  }
+
   function icon(kind) {
     const icons = {
       home: '<path d="M4 11.2 L12 4.4 L20 11.2 V20 H14.4 V14.2 H9.6 V20 H4 Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>',
@@ -1884,7 +1897,7 @@
             <button class="chevron" type="button" data-act="sound-vol" data-id="${escapeAttr(item.entity_id)}" data-cmd="up" aria-label="${escapeAttr(t("more"))}">
               <svg width="10" height="16" viewBox="0 0 10 16"><path d="M2 1 L8 8 L2 15" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </button>
-            <button class="sound-mute" type="button" data-act="sound" data-id="${escapeAttr(item.entity_id)}" data-cmd="${item.muted ? "unmute" : "mute"}">${escapeHtml(item.muted ? t("unmute") : t("mute"))}</button>
+            ${speakerMuteButton(item, "sound")}
           </div>
           ${soundGroupActions(item)}
         </section>`;
@@ -1996,8 +2009,6 @@
     const on = item.state === "on";
     const powerCmd = on ? "off" : "on";
     const powerLabel = on ? t("tv_off") : t("tv_on");
-    const muteCmd = item.muted ? "unmute" : "mute";
-    const muteLabel = item.muted ? t("unmute") : t("mute");
     const remoteDisabled = item.supports_remote === false;
     return `${pageHead(item.name, t("tv_remote"))}
       <div class="tv-remote${on ? " live" : ""}">
@@ -2031,7 +2042,7 @@
           <button class="chevron" type="button" data-act="tv" data-id="${escapeAttr(item.entity_id)}" data-cmd="volume_up" aria-label="${escapeAttr(t("more"))}">
             <svg width="10" height="16" viewBox="0 0 10 16"><path d="M2 1 L8 8 L2 15" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
-          <button class="sound-mute" type="button" data-act="tv" data-id="${escapeAttr(item.entity_id)}" data-cmd="${muteCmd}">${escapeHtml(muteLabel)}</button>
+          ${speakerMuteButton(item, "tv")}
         </div>
       </div>`;
   }

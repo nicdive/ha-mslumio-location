@@ -21,7 +21,7 @@ WiiM Pro / Pro Plus / Amp support **AirPlay 2** as receivers. Maison already dri
 ## Guest usage
 
 - **AirPlay**: Control Center → pick the room WiiM (after captive Wi-Fi is open).
-- **Maison Son**: volume / pause / resume / mute / stop-all on the named zones. **Idle** is a status, not a play button: guests start music from the phone (AirPlay / app). While a zone is playing or paused, Maison shows a small album thumbnail plus artist / title when the WiiM reports them. Tap the thumbnail to open now playing; if that source supports seek, drag the bar or jump ±15 s. Labels follow the house locale (English at Ledbury: Idle, Playing, Paused, Mute, Sound, Stop all).
+- **Maison Son**: volume / pause / resume / mute / stop-all on the named zones. **Idle** is a status, not a play button: guests start music from the phone (AirPlay / app). While a zone is playing or paused, Maison shows a small album thumbnail plus artist / title when the WiiM reports them. Tap the thumbnail to open now playing; if that source supports seek, drag the bar or jump ±15 s. Labels follow the house locale (English at Ledbury: Idle, Playing, Paused, Stop all). Mute is a speaker icon: waves when sound is on, a crossed speaker when muted.
 - **Multiroom in Maison**: once one zone is playing, **Add** on another room joins it to that playback; **Whole house** joins every other named zone; **Separate** removes a room from the group. This uses the WiiM group (`media_player.join` / `unjoin`), not the iPhone AirPlay picker. AirPlay multi-select on the phone still works on its own.
 
 Optional later: stop-on-checkout ungroup.
