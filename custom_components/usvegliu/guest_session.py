@@ -1056,6 +1056,204 @@ def speaker_view_state(raw: str | None) -> str:
     return "idle"
 
 
+MEDIA_PLAYER_SEEK = 2
+MEDIA_PLAYER_GROUPING = 524288
+
+
+def _speaker_seconds(value: Any) -> float | None:
+    try:
+        if value is None or value == "":
+            return None
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    if number < 0 or number != number:  # NaN
+        return None
+    return number
+
+
+def _speaker_unix(value: Any) -> float | None:
+    if value is None or value == "":
+        return None
+    if isinstance(value, datetime):
+        stamp = value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+        return stamp.timestamp()
+    if isinstance(value, (int, float)):
+        number = float(value)
+        return number if number == number else None
+    text = str(value).strip()
+    try:
+        return float(text)
+    except ValueError:
+        pass
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.timestamp()
+
+
+def speaker_seek_position(value: Any, duration: Any) -> float | None:
+    """Clamp a guest seek target to the current track, or None if invalid."""
+    target = _speaker_seconds(value)
+    length = _speaker_seconds(duration)
+    if target is None or length is None or length <= 0:
+        return None
+    return min(length, target)
+
+
+def speaker_now_playing(
+    state: str | None, attributes: Mapping[str, Any] | None
+) -> dict[str, Any]:
+    """Public now-playing fields. Never expose the HA media_player proxy token."""
+    attrs = attributes or {}
+    view = speaker_view_state(state)
+    live = view in {"playing", "paused"}
+    title = str(attrs.get("media_title") or "").strip()
+    artist = str(attrs.get("media_artist") or "").strip()
+    picture = str(
+        attrs.get("entity_picture") or attrs.get("entity_picture_local") or ""
+    ).strip()
+    artwork_id = ""
+    if live and picture:
+        if "cache=" in picture:
+            artwork_id = picture.rsplit("cache=", 1)[-1][:64]
+        else:
+            artwork_id = picture[-48:]
+    duration = _speaker_seconds(attrs.get("media_duration")) if live else None
+    position = _speaker_seconds(attrs.get("media_position")) if live else None
+    updated = _speaker_unix(attrs.get("media_position_updated_at")) if live else None
+    try:
+        features = int(attrs.get("supported_features") or 0)
+    except (TypeError, ValueError):
+        features = 0
+    can_seek = bool(
+        live and (features & MEDIA_PLAYER_SEEK) and duration is not None and duration > 0
+    )
+    if duration is not None and duration <= 0:
+        duration = None
+    if position is not None and duration is not None:
+        position = min(duration, position)
+    return {
+        "media_title": title if live and title else None,
+        "media_artist": artist if live and artist else None,
+        "has_artwork": bool(live and picture),
+        "artwork_id": artwork_id if live and picture else "",
+        "media_duration": duration,
+        "media_position": position,
+        "media_position_updated_at": updated,
+        "can_seek": can_seek,
+    }
+
+
+def speaker_supported_features(attributes: Mapping[str, Any] | None) -> int:
+    try:
+        return int((attributes or {}).get("supported_features") or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def speaker_can_group(attributes: Mapping[str, Any] | None) -> bool:
+    return bool(speaker_supported_features(attributes) & MEDIA_PLAYER_GROUPING)
+
+
+def speaker_group_members(attributes: Mapping[str, Any] | None) -> list[str]:
+    """HA ``group_members`` entity ids, stable and de-duplicated."""
+    raw = (attributes or {}).get("group_members") or []
+    if isinstance(raw, str):
+        raw = [raw]
+    if not isinstance(raw, (list, tuple)):
+        return []
+    members: list[str] = []
+    seen: set[str] = set()
+    for item in raw:
+        entity_id = str(item or "").strip()
+        if not entity_id or entity_id in seen:
+            continue
+        seen.add(entity_id)
+        members.append(entity_id)
+    return members
+
+
+def parse_speaker_join_members(value: Any) -> list[str]:
+    """Guest join payload: one entity id, or a list of entity ids."""
+    if isinstance(value, str):
+        raw = [value]
+    elif isinstance(value, (list, tuple)):
+        raw = list(value)
+    else:
+        return []
+    members: list[str] = []
+    seen: set[str] = set()
+    for item in raw:
+        entity_id = str(item or "").strip()
+        if not entity_id or entity_id in seen:
+            continue
+        seen.add(entity_id)
+        members.append(entity_id)
+    return members
+
+
+def annotate_speaker_groups(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Mark solo / master / member using only the speakers Maison already shows."""
+    by_id = {str(item.get("entity_id") or ""): item for item in items}
+    parent = {entity_id: entity_id for entity_id in by_id}
+
+    def find(entity_id: str) -> str:
+        while parent[entity_id] != entity_id:
+            parent[entity_id] = parent[parent[entity_id]]
+            entity_id = parent[entity_id]
+        return entity_id
+
+    def union(left: str, right: str) -> None:
+        root_l, root_r = find(left), find(right)
+        if root_l != root_r:
+            parent[root_r] = root_l
+
+    for item in items:
+        entity_id = str(item.get("entity_id") or "")
+        for member in item.get("group_members") or []:
+            if member in by_id and member != entity_id:
+                union(entity_id, member)
+
+    clusters: dict[str, list[str]] = {}
+    for entity_id in by_id:
+        clusters.setdefault(find(entity_id), []).append(entity_id)
+
+    order = [str(item.get("entity_id") or "") for item in items]
+    annotated: list[dict[str, Any]] = []
+    for item in items:
+        row = dict(item)
+        entity_id = str(row.get("entity_id") or "")
+        members = [mid for mid in order if mid in clusters.get(find(entity_id), [])]
+        if len(members) < 2:
+            row["group_role"] = "solo"
+            row["group_master"] = entity_id
+            row["group_members"] = [entity_id]
+            annotated.append(row)
+            continue
+        live = [
+            mid
+            for mid in members
+            if str(by_id[mid].get("state") or "") in {"playing", "paused"}
+        ]
+        reported = [
+            mid
+            for mid in (row.get("group_members") or [])
+            if mid in members
+        ]
+        master = reported[0] if reported else (live[0] if live else members[0])
+        if master not in members:
+            master = live[0] if live else members[0]
+        row["group_members"] = members
+        row["group_master"] = master
+        row["group_role"] = "master" if entity_id == master else "member"
+        annotated.append(row)
+    return annotated
+
+
 def tv_view_state(raw: str | None) -> str:
     """on / off / idle for an Apple TV / Frame paired as a guest TV."""
     fold = str(raw or "").casefold().strip()

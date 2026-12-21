@@ -168,7 +168,8 @@ button:active:not(:disabled) {
 }
 
 .shell > .visio-pop,
-.shell > .confirm-pop {
+.shell > .confirm-pop,
+.shell > .now-pop {
   order: 4;
 }
 
@@ -660,12 +661,182 @@ body[data-theme="ledbury"] .confirm-pop {
   gap: 10px;
 }
 
-.sound-name {
+.sound-art-btn {
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  line-height: 0;
+}
+
+.sound-art {
+  display: block;
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--bg-deep);
+  border: 1px solid var(--line);
+}
+
+.sound-art-fallback {
+  background:
+    radial-gradient(circle at 50% 50%, var(--bronze-soft) 0 16%, transparent 17%),
+    radial-gradient(circle at 50% 50%, transparent 0 28%, var(--line) 29% 30%, transparent 31%),
+    var(--bg-deep);
+}
+
+.sound-copy {
   flex: 1 1 auto;
+  min-width: 0;
+}
+
+.sound-name {
   min-width: 0;
   font-family: var(--serif);
   font-size: 20px;
   line-height: 1.2;
+}
+
+.sound-now {
+  display: block;
+  width: 100%;
+  margin-top: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.now-pop {
+  position: fixed;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  z-index: 21;
+  width: var(--app);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 22px 16px calc(18px + env(safe-area-inset-bottom));
+  background: rgba(43, 36, 28, 0.42);
+}
+
+html[data-theme="ledbury"] .now-pop,
+body[data-theme="ledbury"] .now-pop {
+  background: rgba(28, 46, 38, 0.4);
+}
+
+.now-pop-card {
+  width: min(100%, 360px);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 18px 16px 12px;
+  text-align: center;
+}
+
+.now-pop-kicker {
+  margin: 0 0 12px;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.now-pop-art {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 14px;
+}
+
+.now-pop-art .sound-art {
+  width: 168px;
+  height: 168px;
+  border-radius: 16px;
+}
+
+.now-pop-title {
+  margin: 0 0 16px;
+  font-family: var(--serif);
+  font-size: 22px;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.now-seek-track {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--bg-deep);
+  overflow: hidden;
+}
+
+.now-seek.can-seek .now-seek-track {
+  height: 18px;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.now-seek-fill {
+  display: block;
+  height: 100%;
+  background: var(--bronze);
+}
+
+.now-seek-times {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.now-skips {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.now-skip {
+  min-height: 44px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  color: var(--ink-soft);
+  background: var(--bg-deep);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+
+.now-seek-note {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.now-pop-close {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .sound-status {
@@ -673,6 +844,42 @@ body[data-theme="ledbury"] .confirm-pop {
   font-size: 12px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+button.sound-status {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.sound-group-line {
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--muted);
+}
+
+.sound-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sound-group-btn,
+.sound-spread {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.sound-spread {
+  width: 100%;
+  height: 44px;
+  margin: -4px 0 14px;
 }
 
 .sound-zone.live .sound-status {

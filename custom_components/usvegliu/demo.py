@@ -6,9 +6,17 @@ unit-tested against this catalog.
 
 from __future__ import annotations
 
+import time
 from typing import Any, Mapping
 
-from .guest_session import HOUSE_COOL, climate_activity, house_mode_label
+from .guest_session import (
+    HOUSE_COOL,
+    annotate_speaker_groups,
+    climate_activity,
+    house_mode_label,
+    parse_speaker_join_members,
+    speaker_seek_position,
+)
 
 DEMO_MARKER = "usvegliu_demo_"
 DEMO_VOUCHER = "DEMO12"
@@ -269,6 +277,16 @@ def build_demo_villa(house_mode: str = HOUSE_COOL) -> dict[str, Any]:
                 "state": "playing",
                 "volume": 38,
                 "muted": False,
+                "media_title": "A Case of You",
+                "media_artist": "Joni Mitchell",
+                "has_artwork": True,
+                "artwork_id": "demo-salon",
+                "media_duration": 262,
+                "media_position": 48,
+                "media_position_updated_at": time.time(),
+                "can_seek": True,
+                "can_group": True,
+                "group_members": [],
             },
             {
                 "entity_id": _eid("media_player", "terrasse"),
@@ -276,6 +294,16 @@ def build_demo_villa(house_mode: str = HOUSE_COOL) -> dict[str, Any]:
                 "state": "paused",
                 "volume": 22,
                 "muted": False,
+                "media_title": "Harvest Moon",
+                "media_artist": "Neil Young",
+                "has_artwork": True,
+                "artwork_id": "demo-terrasse",
+                "media_duration": 303,
+                "media_position": 91,
+                "media_position_updated_at": time.time(),
+                "can_seek": False,
+                "can_group": True,
+                "group_members": [],
             },
             {
                 "entity_id": _eid("media_player", "piscine"),
@@ -283,6 +311,8 @@ def build_demo_villa(house_mode: str = HOUSE_COOL) -> dict[str, Any]:
                 "state": "idle",
                 "volume": 15,
                 "muted": False,
+                "can_group": True,
+                "group_members": [],
             },
         ],
         "tvs": [
@@ -494,10 +524,142 @@ def apply_demo_command(
         item["raw"] = "armed_away" if action == "arm" else "disarmed"
         return item
     if kind == "speaker":
+        if action in {"join", "unjoin"}:
+            return _apply_demo_group(villa, item, action, value)
         return _apply_demo_speaker(item, action, value)
     if kind == "tv":
         return _apply_demo_tv(item, action, value)
     raise ValueError("bad_action")
+
+
+def demo_speaker_position(item: Mapping[str, Any]) -> float:
+    """Current demo playhead, advancing while the zone is playing."""
+    try:
+        position = float(item.get("media_position") or 0)
+    except (TypeError, ValueError):
+        position = 0.0
+    duration = item.get("media_duration")
+    try:
+        length = float(duration) if duration is not None else None
+    except (TypeError, ValueError):
+        length = None
+    if str(item.get("state") or "") == "playing":
+        try:
+            stamped = float(item.get("media_position_updated_at") or time.time())
+        except (TypeError, ValueError):
+            stamped = time.time()
+        position += max(0.0, time.time() - stamped)
+    if length is not None and length > 0:
+        position = min(length, position)
+    return max(0.0, position)
+
+
+def _stamp_demo_speaker(item: dict[str, Any], position: float | None = None) -> None:
+    item["media_position"] = (
+        demo_speaker_position(item) if position is None else max(0.0, float(position))
+    )
+    item["media_position_updated_at"] = time.time()
+
+
+def demo_album_svg(item: Mapping[str, Any]) -> str:
+    """Small generated cover for the demo villa. No remote artwork."""
+    title = str(item.get("media_title") or item.get("name") or "♪")
+    mark = "".join(part[0] for part in title.split()[:2]).upper() or "♪"
+    hue = 148 if "terrasse" in str(item.get("entity_id") or "") else 32
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">'
+        f'<rect width="256" height="256" fill="hsl({hue} 28% 28%)"/>'
+        f'<circle cx="128" cy="128" r="78" fill="hsl({hue} 22% 42%)"/>'
+        f'<circle cx="128" cy="128" r="18" fill="hsl({hue} 18% 18%)"/>'
+        f'<text x="128" y="138" text-anchor="middle" fill="#f7f3ec" '
+        f'font-family="Georgia, serif" font-size="36">{mark}</text>'
+        "</svg>"
+    )
+
+
+def _demo_group_ids(speakers: list[dict[str, Any]], entity_id: str) -> list[str]:
+    by_id = {str(item.get("entity_id") or ""): item for item in speakers}
+    seed = by_id.get(entity_id) or {}
+    members = [
+        member
+        for member in (seed.get("group_members") or [])
+        if member in by_id
+    ]
+    if entity_id not in members:
+        members = [entity_id, *members]
+    return members
+
+
+def _set_demo_group(speakers: list[dict[str, Any]], members: list[str]) -> None:
+    group = list(dict.fromkeys(members))
+    for item in speakers:
+        entity_id = str(item.get("entity_id") or "")
+        if entity_id in group and len(group) > 1:
+            item["group_members"] = list(group)
+        elif entity_id in group:
+            item["group_members"] = []
+
+
+def _apply_demo_group(
+    villa: dict[str, Any],
+    item: dict[str, Any],
+    action: str,
+    value: Any,
+) -> dict[str, Any]:
+    speakers = list(villa.get("speakers") or [])
+    entity_id = str(item.get("entity_id") or "")
+    if action == "join":
+        members = [
+            member
+            for member in parse_speaker_join_members(value)
+            if member != entity_id
+        ]
+        known = {str(row.get("entity_id") or "") for row in speakers}
+        if not members or any(member not in known for member in members):
+            raise ValueError("bad_action")
+        group = _demo_group_ids(speakers, entity_id)
+        for member in members:
+            for other in _demo_group_ids(speakers, member):
+                if other not in group:
+                    group.append(other)
+        _set_demo_group(speakers, group)
+        master = next(row for row in speakers if row.get("entity_id") == entity_id)
+        for row in speakers:
+            if row.get("entity_id") in group and row is not master:
+                row["state"] = master.get("state") or "playing"
+                row["media_title"] = master.get("media_title")
+                row["media_artist"] = master.get("media_artist")
+                row["has_artwork"] = master.get("has_artwork")
+                row["artwork_id"] = master.get("artwork_id")
+                row["media_duration"] = master.get("media_duration")
+                row["media_position"] = master.get("media_position")
+                row["media_position_updated_at"] = master.get("media_position_updated_at")
+                row["can_seek"] = master.get("can_seek")
+        villa["speakers"] = speakers
+        return item
+    current = _demo_group_ids(speakers, entity_id)
+    remain = [member for member in current if member != entity_id]
+    master = current[0] if current else entity_id
+    item["group_members"] = []
+    if entity_id != master and str(item.get("state") or "") in {"playing", "paused"}:
+        item["state"] = "idle"
+        item["media_title"] = None
+        item["media_artist"] = None
+        item["has_artwork"] = False
+    _set_demo_group(speakers, remain)
+    villa["speakers"] = speakers
+    return item
+
+
+def _refresh_demo_speakers(speakers: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    refreshed: list[dict[str, Any]] = []
+    for item in speakers:
+        row = dict(item)
+        if row.get("media_duration") is not None:
+            row["media_position"] = demo_speaker_position(item)
+            row["media_position_updated_at"] = time.time()
+        refreshed.append(row)
+    return annotate_speaker_groups(refreshed)
 
 
 def _apply_demo_speaker(item: dict[str, Any], action: str, value: Any) -> dict[str, Any]:
@@ -515,11 +677,22 @@ def _apply_demo_speaker(item: dict[str, Any], action: str, value: Any) -> dict[s
         item["muted"] = False
         return item
     if action == "play":
+        if str(item.get("state") or "") != "paused":
+            raise ValueError("bad_action")
+        _stamp_demo_speaker(item)
         item["state"] = "playing"
-        item["muted"] = False
         return item
     if action in {"pause", "stop"}:
+        _stamp_demo_speaker(item)
         item["state"] = "paused" if action == "pause" else "idle"
+        return item
+    if action == "seek":
+        if not item.get("can_seek"):
+            raise ValueError("bad_action")
+        position = speaker_seek_position(value, item.get("media_duration"))
+        if position is None:
+            raise ValueError("bad_action")
+        _stamp_demo_speaker(item, position)
         return item
     raise ValueError("bad_action")
 
@@ -606,7 +779,8 @@ def overlay_demo_snapshot(
             out[key] = []
             continue
         if key in villa:
-            out[key] = list(villa.get(key) or [])
+            rows = list(villa.get(key) or [])
+            out[key] = _refresh_demo_speakers(rows) if key == "speakers" else rows
     if villa.get("metrics"):
         metrics = list(villa["metrics"])
         if ledbury:
