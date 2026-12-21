@@ -60,6 +60,12 @@ from .guest_session import (
     doorbell_is_ringing,
     guest_alarm_service,
     is_tv_remote_command,
+    annotate_speaker_groups,
+    parse_speaker_join_members,
+    speaker_can_group,
+    speaker_group_members,
+    speaker_now_playing,
+    speaker_seek_position,
     speaker_view_state,
     tv_view_state,
     house_mode_label,
@@ -129,6 +135,7 @@ def async_setup_http(hass: Any) -> None:
     hass.http.register_view(GuestLockView())
     hass.http.register_view(GuestCommandView())
     hass.http.register_view(GuestSnapshotView())
+    hass.http.register_view(GuestMediaArtView())
     hass.http.register_view(WifiPortalPageView())
     hass.http.register_view(WifiPortalOkView())
     hass.http.register_view(WifiPortalMetaView())
@@ -544,6 +551,9 @@ def _serialize_speaker(
         "state": speaker_view_state(str(state.state)),
         "volume": 0 if volume is None else int(round(max(0.0, min(1.0, volume)) * 100)),
         "muted": muted,
+        "can_group": speaker_can_group(state.attributes),
+        "group_members": speaker_group_members(state.attributes),
+        **speaker_now_playing(str(state.state), state.attributes),
     }
     if mapping:
         item["slot"] = mapping.get("slot")
@@ -573,15 +583,38 @@ def _serialize_guest_speakers(
             )
             if item:
                 items.append(item)
-        return items
+        return annotate_speaker_groups(items)
     tv_ids = {
         str(m.get("atv_entity_id") or "") for m in runtime.guest_tv_mappings()
     }
-    return [
-        item
+    return annotate_speaker_groups(
+        [
+            item
+            for entity_id in _ids(grouped, GUEST_KIND_SPEAKER)
+            if entity_id not in tv_ids and (item := _serialize_speaker(hass, entity_id))
+        ]
+    )
+
+
+def _guest_sound_ids(hass: Any, runtime: Any, allowed: list[str]) -> set[str]:
+    """Speaker ids Maison may group: named zones, else allow-list speakers."""
+    allowed_set = set(allowed)
+    mappings = runtime.guest_sound_mappings()
+    if mappings:
+        return {
+            str(mapping.get("player_entity_id") or "")
+            for mapping in mappings
+            if str(mapping.get("player_entity_id") or "") in allowed_set
+        }
+    tv_ids = {
+        str(mapping.get("atv_entity_id") or "") for mapping in runtime.guest_tv_mappings()
+    }
+    grouped = _group_entities(hass, allowed)
+    return {
+        entity_id
         for entity_id in _ids(grouped, GUEST_KIND_SPEAKER)
-        if entity_id not in tv_ids and (item := _serialize_speaker(hass, entity_id))
-    ]
+        if entity_id not in tv_ids
+    }
 
 
 def _linked_remote_entity_id(hass: Any, media_player_id: str) -> str | None:
@@ -1018,7 +1051,7 @@ class GuestPageView(HomeAssistantView):
         )
         html = html.replace(
             '<html lang="fr">',
-            f'<html lang="fr" data-theme="{brand_id}">',
+            f'<html lang="{str(brand.get("locale") or "fr")}" data-theme="{brand_id}">',
         )
         html = html.replace("<body>", f'<body data-theme="{brand_id}">')
         html = html.replace(
@@ -1519,7 +1552,13 @@ class GuestCommandView(HomeAssistantView):
         if entity_id not in allowed:
             return _json_error(self, 403, "forbidden")
         tv_mapping = mapping_for_atv(runtime.guest_tv_mappings(), entity_id)
-        kind = GUEST_KIND_TV if tv_mapping else _entity_kind(hass, entity_id)
+        sound_mapping = mapping_for_player(runtime.guest_sound_mappings(), entity_id)
+        if tv_mapping:
+            kind = GUEST_KIND_TV
+        elif sound_mapping:
+            kind = GUEST_KIND_SPEAKER
+        else:
+            kind = _entity_kind(hass, entity_id)
         if kind not in _COMMAND_KINDS:
             return _json_error(self, 403, "forbidden")
         try:
@@ -1531,6 +1570,7 @@ class GuestCommandView(HomeAssistantView):
                 action,
                 value,
                 tv_mapping=tv_mapping,
+                allowed=allowed,
             )
         except ValueError:
             return _json_error(self, 400, "bad_action")
@@ -1551,6 +1591,7 @@ async def _async_guest_command(
     value: Any = None,
     *,
     tv_mapping: dict[str, Any] | None = None,
+    allowed: list[str] | None = None,
 ) -> None:
     domain = entity_id.split(".", 1)[0]
     data: dict[str, Any] = {"entity_id": entity_id}
@@ -1612,7 +1653,14 @@ async def _async_guest_command(
         await hass.services.async_call(domain, service, payload, blocking=True)
         return
     if kind == GUEST_KIND_SPEAKER:
-        await _async_speaker_command(hass, entity_id, action, value)
+        await _async_speaker_command(
+            hass,
+            entity_id,
+            action,
+            value,
+            runtime=runtime,
+            allowed=allowed or [],
+        )
         return
     if kind == GUEST_KIND_TV:
         mapping = tv_mapping or mapping_for_atv(
@@ -1725,7 +1773,13 @@ async def _async_tv_command(
 
 
 async def _async_speaker_command(
-    hass: Any, entity_id: str, action: str, value: Any
+    hass: Any,
+    entity_id: str,
+    action: str,
+    value: Any,
+    *,
+    runtime: Any = None,
+    allowed: list[str] | None = None,
 ) -> None:
     data: dict[str, Any] = {"entity_id": entity_id}
     if action == "volume":
@@ -1756,6 +1810,58 @@ async def _async_speaker_command(
             blocking=True,
         )
         return
+    if action == "seek":
+        state = hass.states.get(entity_id)
+        now = speaker_now_playing(
+            str(state.state) if state is not None else None,
+            state.attributes if state is not None else None,
+        )
+        if not now.get("can_seek"):
+            raise ValueError("bad_action")
+        position = speaker_seek_position(value, now.get("media_duration"))
+        if position is None:
+            raise ValueError("bad_action")
+        await hass.services.async_call(
+            "media_player",
+            "media_seek",
+            {**data, "seek_position": position},
+            blocking=True,
+        )
+        return
+    if action == "join":
+        sound_ids = _guest_sound_ids(hass, runtime, allowed or [])
+        members = [
+            member
+            for member in parse_speaker_join_members(value)
+            if member != entity_id
+        ]
+        if entity_id not in sound_ids or not members:
+            raise ValueError("bad_action")
+        if any(member not in sound_ids for member in members):
+            raise ValueError("bad_action")
+        await hass.services.async_call(
+            "media_player",
+            "join",
+            {**data, "group_members": members},
+            blocking=True,
+        )
+        return
+    if action == "unjoin":
+        sound_ids = _guest_sound_ids(hass, runtime, allowed or [])
+        if entity_id not in sound_ids:
+            raise ValueError("bad_action")
+        await hass.services.async_call(
+            "media_player",
+            "unjoin",
+            data,
+            blocking=True,
+        )
+        return
+    if action == "play":
+        state = hass.states.get(entity_id)
+        # Guests start music from the phone. Maison only resumes a pause.
+        if speaker_view_state(str(state.state) if state is not None else None) != "paused":
+            raise ValueError("bad_action")
     service = {
         "play": "media_play",
         "pause": "media_pause",
@@ -1835,6 +1941,86 @@ class GuestSnapshotView(HomeAssistantView):
             body=image.content,
             content_type=content_type,
             headers={"Cache-Control": "no-store"},
+        )
+
+
+def _media_player_entity(hass: Any, entity_id: str) -> Any | None:
+    """Resolve a live media_player entity without leaking HA auth to the browser."""
+    data = hass.data.get("media_player")
+    if data is not None and hasattr(data, "get_entity"):
+        player = data.get_entity(entity_id)
+        if player is not None:
+            return player
+    components = hass.data.get("entity_components") or {}
+    component = components.get("media_player") if isinstance(components, dict) else None
+    if component is not None and hasattr(component, "get_entity"):
+        return component.get_entity(entity_id)
+    return None
+
+
+class GuestMediaArtView(HomeAssistantView):
+    """Album art for an allowed speaker. Token in the query for <img>."""
+
+    requires_auth = False
+    cors_allowed = True
+    url = f"/api/{DOMAIN}/guest/media-art"
+    name = f"api:{DOMAIN}:guest_media_art"
+
+    async def get(self, request: Any) -> Any:
+        from aiohttp import web
+
+        hass, runtime, record = await _bound(request)
+        if runtime is None:
+            return _json_error(self, 503, "not_loaded")
+        denied = _lan_denied(self, record) or _guest_not_ready(
+            self, record, locale=_guest_locale(runtime)
+        )
+        if denied is not None:
+            return denied
+        entity_id = str(request.query.get("entity_id") or "")
+        if runtime.demo_mode() and is_demo_entity(entity_id):
+            from .demo import demo_album_svg
+
+            villa = runtime.demo_villa()
+            kind = demo_entity_kind(villa, entity_id)
+            if kind != "speaker":
+                return _json_error(self, 403, "forbidden")
+            item = next(
+                (
+                    row
+                    for row in (villa or {}).get("speakers") or []
+                    if row.get("entity_id") == entity_id
+                ),
+                None,
+            )
+            if not item or not item.get("has_artwork"):
+                return _json_error(self, 404, "missing")
+            svg = demo_album_svg(item)
+            return web.Response(
+                text=svg,
+                content_type="image/svg+xml",
+                headers={"Cache-Control": "private, max-age=30"},
+            )
+        allowed = runtime.allowed_entity_ids(record)
+        if entity_id not in allowed:
+            return _json_error(self, 403, "forbidden")
+        mapped = mapping_for_player(runtime.guest_sound_mappings(), entity_id)
+        if mapped is None and _entity_kind(hass, entity_id) != GUEST_KIND_SPEAKER:
+            return _json_error(self, 403, "forbidden")
+        player = _media_player_entity(hass, entity_id)
+        if player is None or not hasattr(player, "async_get_media_image"):
+            return _json_error(self, 404, "missing")
+        try:
+            content, content_type = await player.async_get_media_image()
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Guest media art failed")
+            return _json_error(self, 502, "artwork_failed")
+        if not content:
+            return _json_error(self, 404, "missing")
+        return web.Response(
+            body=content,
+            content_type=content_type or "image/jpeg",
+            headers={"Cache-Control": "private, max-age=30"},
         )
 
 

@@ -4,6 +4,18 @@ Toutes les versions notables d’Usvegliu. Le numéro tient dans `custom_compone
 
 Le schéma est [SemVer](https://semver.org/lang/fr/) : MAJEUR.MINEUR.CORRECTIF.
 
+## [0.8.1] — 2026-12-21
+
+### Ajouté
+- Maison **Son** : vignette de pochette + titre / artiste quand une zone est en lecture ou en pause (proxy HA, sans jeton media_player côté navigateur). Un tap ouvre la lecture ; si le lecteur le permet, on peut avancer ou reculer dans le morceau.
+- Maison **Son** : grouper les pièces à la volée (**Ajouter**, **Toute la maison**) ou les **Séparer**, via le multiroom WiiM / `media_player.join`.
+
+### Corrigé
+- Maison **Son** (locale anglaise, ex. 49 Ledbury) : les états **Idle** / **Playing** / **Paused** suivent la langue, au lieu de **Libre**. Le mute reste sur le bouton **Mute** / **Sound**.
+- Maison **Son** : **Idle** n’est plus un bouton lecture. Le locataire lance la musique depuis le téléphone ; Maison ne fait que pause / reprise. **Mute all** devient **Stop all** (l’action arrête les zones, comme **Tout couper**).
+
+[0.8.1]: https://github.com/nicdive/ha-mslumio-location/compare/v0.8.0...HEAD
+
 ## [0.8.0] — 2026-11-29
 
 ### Ajouté

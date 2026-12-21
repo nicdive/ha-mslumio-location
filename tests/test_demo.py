@@ -58,6 +58,48 @@ def test_demo_commands_mutate_the_villa():
         villa, villa["speakers"][0]["entity_id"], "speaker", "volume", 10
     )
     assert speaker is not None and speaker["volume"] == 10
+    sought = apply_demo_command(
+        villa, villa["speakers"][0]["entity_id"], "speaker", "seek", 120
+    )
+    assert sought is not None and sought["media_position"] == 120
+    try:
+        apply_demo_command(
+            villa, villa["speakers"][1]["entity_id"], "speaker", "seek", 40
+        )
+        raise AssertionError("terrace demo zone must refuse seek")
+    except ValueError:
+        pass
+    try:
+        apply_demo_command(
+            villa, villa["speakers"][2]["entity_id"], "speaker", "play"
+        )
+        raise AssertionError("idle demo zone must not start playback")
+    except ValueError:
+        pass
+    paused = apply_demo_command(
+        villa, villa["speakers"][0]["entity_id"], "speaker", "pause"
+    )
+    assert paused is not None and paused["state"] == "paused"
+    resumed = apply_demo_command(
+        villa, villa["speakers"][0]["entity_id"], "speaker", "play"
+    )
+    assert resumed is not None and resumed["state"] == "playing"
+    joined = apply_demo_command(
+        villa,
+        villa["speakers"][0]["entity_id"],
+        "speaker",
+        "join",
+        villa["speakers"][2]["entity_id"],
+    )
+    assert joined is not None
+    pool = next(
+        item
+        for item in villa["speakers"]
+        if item["entity_id"] == villa["speakers"][2]["entity_id"]
+    )
+    assert villa["speakers"][0]["entity_id"] in (pool.get("group_members") or [])
+    apply_demo_command(villa, pool["entity_id"], "speaker", "unjoin")
+    assert not pool.get("group_members")
     tv = apply_demo_command(villa, villa["tvs"][0]["entity_id"], "tv", "off")
     assert tv is not None and tv["state"] == "off"
     tv = apply_demo_command(villa, villa["tvs"][0]["entity_id"], "tv", "select")

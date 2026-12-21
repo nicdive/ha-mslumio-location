@@ -11,6 +11,12 @@ from custom_components.usvegliu.guest_session import (
     combine_charger_views,
     classify_guest_entity,
     is_tv_remote_command,
+    annotate_speaker_groups,
+    parse_speaker_join_members,
+    speaker_can_group,
+    speaker_group_members,
+    speaker_now_playing,
+    speaker_seek_position,
     speaker_view_state,
     tv_view_state,
     doorbell_is_ringing,
@@ -672,3 +678,94 @@ def test_concierge_forward_prefix_mentions_guest():
         guest="Ada Lovelace", guest_email=None, locale="en"
     )
     assert "Please forward to Ada" in en
+
+
+def test_speaker_now_playing_hides_proxy_token_and_idle_meta():
+    playing = speaker_now_playing(
+        "playing",
+        {
+            "media_title": "A Case of You",
+            "media_artist": "Joni Mitchell",
+            "entity_picture": "/api/media_player_proxy/media_player.office?token=SECRET&cache=abc123",
+            "media_duration": 262,
+            "media_position": 48,
+            "supported_features": 2,
+        },
+    )
+    assert playing["media_title"] == "A Case of You"
+    assert playing["media_artist"] == "Joni Mitchell"
+    assert playing["has_artwork"] is True
+    assert playing["artwork_id"] == "abc123"
+    assert playing["media_duration"] == 262
+    assert playing["media_position"] == 48
+    assert playing["can_seek"] is True
+    assert "SECRET" not in str(playing)
+    no_seek = speaker_now_playing(
+        "paused",
+        {
+            "media_title": "Harvest Moon",
+            "media_duration": 303,
+            "media_position": 91,
+            "supported_features": 0,
+        },
+    )
+    assert no_seek["can_seek"] is False
+    assert no_seek["media_duration"] == 303
+    idle = speaker_now_playing(
+        "idle",
+        {
+            "media_title": "A Case of You",
+            "entity_picture": "/api/media_player_proxy/media_player.office?token=SECRET&cache=abc123",
+            "media_duration": 262,
+            "supported_features": 2,
+        },
+    )
+    assert idle["media_title"] is None
+    assert idle["has_artwork"] is False
+    assert idle["artwork_id"] == ""
+    assert idle["can_seek"] is False
+    assert idle["media_duration"] is None
+    assert speaker_seek_position(400, 262) == 262
+    assert speaker_seek_position(-3, 262) is None
+    assert speaker_seek_position(12, None) is None
+
+
+def test_speaker_groups_stay_inside_maison_zones():
+    assert speaker_can_group({"supported_features": 524288}) is True
+    assert speaker_can_group({"supported_features": 2}) is False
+    assert speaker_group_members(
+        {"group_members": ["media_player.office", "media_player.office", ""]}
+    ) == ["media_player.office"]
+    assert parse_speaker_join_members("media_player.guest") == ["media_player.guest"]
+    grouped = annotate_speaker_groups(
+        [
+            {
+                "entity_id": "media_player.office",
+                "name": "Office",
+                "state": "playing",
+                "group_members": [
+                    "media_player.office",
+                    "media_player.guest",
+                    "media_player.hidden",
+                ],
+            },
+            {
+                "entity_id": "media_player.guest",
+                "name": "Guest Room",
+                "state": "playing",
+                "group_members": ["media_player.office", "media_player.guest"],
+            },
+            {
+                "entity_id": "media_player.living",
+                "name": "Livingroom",
+                "state": "idle",
+                "group_members": [],
+            },
+        ]
+    )
+    by_id = {item["entity_id"]: item for item in grouped}
+    assert by_id["media_player.office"]["group_role"] == "master"
+    assert by_id["media_player.guest"]["group_role"] == "member"
+    assert by_id["media_player.guest"]["group_master"] == "media_player.office"
+    assert "media_player.hidden" not in by_id["media_player.office"]["group_members"]
+    assert by_id["media_player.living"]["group_role"] == "solo"

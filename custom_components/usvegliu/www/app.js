@@ -28,6 +28,11 @@
   let alarmConfirm = null;
   /** Active light dim drag: { id, listKey, lastSent, pointerId } or null. */
   let dimDrag = null;
+  /** Open now-playing sheet: speaker entity_id or null. */
+  let nowPlayingId = null;
+  /** Active seek drag: { id, pointerId } or null. */
+  let seekDrag = null;
+  let nowTick = null;
 
   function readToken() {
     const path = window.location.pathname.replace(/\/+$/, "");
@@ -418,6 +423,19 @@
       mute_all: "Tout couper",
       mute: "Muet",
       unmute: "Son",
+      sound_playing: "En lecture",
+      sound_paused: "En pause",
+      sound_idle: "Libre",
+      sound_now: "En lecture",
+      sound_open_now: "Voir la lecture",
+      sound_seek_back: "−15 s",
+      sound_seek_fwd: "+15 s",
+      sound_seek_unavailable: "Cette source ne permet pas de se déplacer dans le morceau.",
+      sound_join: "Ajouter",
+      sound_join_all: "Toute la maison",
+      sound_separate: "Séparer",
+      sound_with: "Avec {name}",
+      sound_group: "Ensemble",
       empty_climate: "Aucun thermostat pour ce séjour.",
       empty_lights: "Aucune lumière pour ce séjour.",
       other_room: "Autre",
@@ -538,9 +556,22 @@
       lights_on_empty: "No lights are on.",
       lights_all_off: "Turn all off",
       water: "Water",
-      mute_all: "Mute all",
+      mute_all: "Stop all",
       mute: "Mute",
       unmute: "Sound",
+      sound_playing: "Playing",
+      sound_paused: "Paused",
+      sound_idle: "Idle",
+      sound_now: "Now playing",
+      sound_open_now: "Open now playing",
+      sound_seek_back: "−15 s",
+      sound_seek_fwd: "+15 s",
+      sound_seek_unavailable: "This source cannot skip within the track.",
+      sound_join: "Add",
+      sound_join_all: "Whole house",
+      sound_separate: "Separate",
+      sound_with: "With {name}",
+      sound_group: "Together",
       empty_climate: "No thermostat for this stay.",
       empty_lights: "No lights for this stay.",
       other_room: "Other",
@@ -1624,37 +1655,246 @@
   }
 
   function speakerStatus(item) {
-    if (item.muted) return "Muet";
-    if (item.state === "playing") return "En lecture";
-    if (item.state === "paused") return "En pause";
-    return "Libre";
+    if (item.state === "playing") return t("sound_playing");
+    if (item.state === "paused") return t("sound_paused");
+    return t("sound_idle");
+  }
+
+  function speakerStatusControl(item) {
+    const label = escapeHtml(speakerStatus(item));
+    if (item.state === "playing") {
+      return `<button class="sound-status" type="button" data-act="sound" data-id="${escapeAttr(item.entity_id)}" data-cmd="pause">${label}</button>`;
+    }
+    if (item.state === "paused") {
+      return `<button class="sound-status" type="button" data-act="sound" data-id="${escapeAttr(item.entity_id)}" data-cmd="play">${label}</button>`;
+    }
+    return `<span class="sound-status">${label}</span>`;
+  }
+
+  function soundArtSrc(item) {
+    if (!item || !item.has_artwork || !token) return "";
+    return (
+      `/api/usvegliu/guest/media-art?entity_id=${encodeURIComponent(item.entity_id)}` +
+      `&token=${encodeURIComponent(token)}&v=${encodeURIComponent(item.artwork_id || "")}`
+    );
+  }
+
+  function soundNowPlaying(item) {
+    if (!item || (item.state !== "playing" && item.state !== "paused")) return "";
+    const title = String(item.media_title || "").trim();
+    const artist = String(item.media_artist || "").trim();
+    if (artist && title) return `${artist} — ${title}`;
+    return title || artist;
+  }
+
+  function speakerIsLive(item) {
+    return Boolean(item && (item.state === "playing" || item.state === "paused"));
+  }
+
+  function speakerDuration(item) {
+    const duration = Number(item && item.media_duration);
+    return Number.isFinite(duration) && duration > 0 ? duration : 0;
+  }
+
+  function speakerPosition(item) {
+    if (!item) return 0;
+    let pos = Number(item.media_position);
+    if (!Number.isFinite(pos) || pos < 0) pos = 0;
+    if (item.state === "playing") {
+      const stamped = Number(item.media_position_updated_at);
+      if (Number.isFinite(stamped) && stamped > 0) {
+        pos += Math.max(0, Date.now() / 1000 - stamped);
+      }
+    }
+    const duration = speakerDuration(item);
+    if (duration) pos = Math.min(duration, pos);
+    return pos;
+  }
+
+  function formatClock(seconds) {
+    const total = Math.max(0, Math.floor(Number(seconds) || 0));
+    const mins = Math.floor(total / 60);
+    const secs = total % 60;
+    return `${mins}:${String(secs).padStart(2, "0")}`;
+  }
+
+  function soundArtMarkup(item) {
+    const art = soundArtSrc(item);
+    if (art) {
+      return `<img class="sound-art" alt="" src="${escapeAttr(art)}" />`;
+    }
+    return `<span class="sound-art sound-art-fallback" aria-hidden="true"></span>`;
+  }
+
+  function nowPlayingPopup() {
+    if (!nowPlayingId) return "";
+    const item = ((state && state.speakers) || []).find(
+      (row) => row.entity_id === nowPlayingId
+    );
+    if (!speakerIsLive(item)) return "";
+    const now = soundNowPlaying(item) || item.name;
+    const duration = speakerDuration(item);
+    const position = speakerPosition(item);
+    const ratio = duration ? Math.max(0, Math.min(1, position / duration)) : 0;
+    const canSeek = Boolean(item.can_seek && duration);
+    const seekBlock = duration
+      ? `<div class="now-seek${canSeek ? " can-seek" : ""}" data-seek-id="${escapeAttr(item.entity_id)}">
+          <div class="now-seek-track" role="${canSeek ? "slider" : "progressbar"}" ${
+            canSeek
+              ? `tabindex="0" aria-valuemin="0" aria-valuemax="${Math.round(duration)}" aria-valuenow="${Math.round(position)}" aria-label="${escapeAttr(t("sound_now"))}"`
+              : `aria-valuemin="0" aria-valuemax="${Math.round(duration)}" aria-valuenow="${Math.round(position)}"`
+          }>
+            <span class="now-seek-fill" style="width:${(ratio * 100).toFixed(2)}%"></span>
+          </div>
+          <div class="now-seek-times">
+            <span class="now-seek-pos">${escapeHtml(formatClock(position))}</span>
+            <span class="now-seek-dur">${escapeHtml(formatClock(duration))}</span>
+          </div>
+        </div>`
+      : "";
+    const skips = canSeek
+      ? `<div class="now-skips">
+          <button class="now-skip" type="button" data-act="sound-seek" data-id="${escapeAttr(item.entity_id)}" data-cmd="back">${escapeHtml(t("sound_seek_back"))}</button>
+          <button class="now-skip" type="button" data-act="sound-seek" data-id="${escapeAttr(item.entity_id)}" data-cmd="fwd">${escapeHtml(t("sound_seek_fwd"))}</button>
+        </div>`
+      : duration
+        ? `<p class="now-seek-note">${escapeHtml(t("sound_seek_unavailable"))}</p>`
+        : "";
+    return `<aside class="now-pop" role="dialog" aria-modal="true" aria-label="${escapeAttr(t("sound_now"))}">
+      <div class="now-pop-card">
+        <p class="now-pop-kicker">${escapeHtml(item.name)}</p>
+        <div class="now-pop-art">${soundArtMarkup(item)}</div>
+        <p class="now-pop-title">${escapeHtml(now)}</p>
+        ${seekBlock}
+        ${skips}
+        <button class="now-pop-close" type="button" data-act="sound-now-close">${escapeHtml(t("close"))}</button>
+      </div>
+    </aside>`;
+  }
+
+  function speakerName(entityId) {
+    const item = speakerById(entityId);
+    return item ? item.name : "";
+  }
+
+  function liveSoundMaster() {
+    const speakers = (state && state.speakers) || [];
+    const playing = speakers.filter((item) => item.state === "playing");
+    const source = playing.length
+      ? playing
+      : speakers.filter((item) => item.state === "paused");
+    const masters = [];
+    const seen = new Set();
+    source.forEach((item) => {
+      const masterId = item.group_master || item.entity_id;
+      if (seen.has(masterId)) return;
+      seen.add(masterId);
+      masters.push(speakerById(masterId) || item);
+    });
+    return masters.length === 1 ? masters[0] : null;
+  }
+
+  function soundGroupLine(item) {
+    if (!item || item.group_role === "solo" || !item.group_role) return "";
+    if (item.group_role === "member") {
+      return t("sound_with").replace("{name}", speakerName(item.group_master) || "");
+    }
+    const others = (item.group_members || [])
+      .filter((id) => id !== item.entity_id)
+      .map((id) => speakerName(id))
+      .filter(Boolean);
+    return others.length ? `${t("sound_group")} · ${others.join(", ")}` : "";
+  }
+
+  function soundGroupActions(item) {
+    if (!item || item.can_group === false) return "";
+    const buttons = [];
+    if (item.group_role === "member" || item.group_role === "master") {
+      buttons.push(
+        `<button class="sound-group-btn" type="button" data-act="sound-unjoin" data-id="${escapeAttr(item.entity_id)}">${escapeHtml(t("sound_separate"))}</button>`
+      );
+    }
+    const master = liveSoundMaster();
+    if (
+      master &&
+      master.entity_id !== item.entity_id &&
+      item.group_master !== master.entity_id &&
+      master.can_group !== false
+    ) {
+      buttons.push(
+        `<button class="sound-group-btn" type="button" data-act="sound-join" data-id="${escapeAttr(master.entity_id)}" data-member="${escapeAttr(item.entity_id)}">${escapeHtml(t("sound_join"))}</button>`
+      );
+    }
+    return buttons.length ? `<div class="sound-group">${buttons.join("")}</div>` : "";
+  }
+
+  function commandGroup(entityId, action, value) {
+    api("/api/usvegliu/guest/command", {
+      method: "POST",
+      body: JSON.stringify({
+        entity_id: entityId,
+        action,
+        ...(value !== undefined ? { value } : {}),
+      }),
+    })
+      .then(() => refresh())
+      .catch(() => refresh());
   }
 
   function soundSection() {
     const speakers = (state && state.speakers) || [];
     if (!speakers.length) return "";
+    const master = liveSoundMaster();
+    const canSpread =
+      master &&
+      master.can_group !== false &&
+      speakers.some(
+        (item) =>
+          item.entity_id !== master.entity_id &&
+          item.group_master !== master.entity_id
+      );
     const zones = speakers
       .map((item) => {
         const live = item.state === "playing" && !item.muted;
+        const now = soundNowPlaying(item);
+        const group = soundGroupLine(item);
+        const openable = speakerIsLive(item);
+        const art = openable
+          ? `<button class="sound-art-btn" type="button" data-act="sound-now" data-id="${escapeAttr(item.entity_id)}" aria-label="${escapeAttr(t("sound_open_now"))}">${soundArtMarkup(item)}</button>`
+          : "";
         return `<section class="sound-zone${live ? " live" : ""}">
           <div class="sound-top">
-            <div class="sound-name">${escapeHtml(item.name)}</div>
-            <button class="sound-status" type="button" data-act="sound" data-id="${escapeAttr(item.entity_id)}" data-cmd="${item.state === "playing" ? "pause" : "play"}">${escapeHtml(speakerStatus(item))}</button>
+            ${art}
+            <div class="sound-copy">
+              <div class="sound-name">${escapeHtml(item.name)}</div>
+              ${
+                now
+                  ? `<button class="sound-now" type="button" data-act="sound-now" data-id="${escapeAttr(item.entity_id)}">${escapeHtml(now)}</button>`
+                  : ""
+              }
+              ${group ? `<div class="sound-group-line">${escapeHtml(group)}</div>` : ""}
+            </div>
+            ${speakerStatusControl(item)}
           </div>
           <div class="sound-vol">
-            <button class="chevron" type="button" data-act="sound-vol" data-id="${escapeAttr(item.entity_id)}" data-cmd="down" aria-label="Moins fort">
+            <button class="chevron" type="button" data-act="sound-vol" data-id="${escapeAttr(item.entity_id)}" data-cmd="down" aria-label="${escapeAttr(t("less"))}">
               <svg width="10" height="16" viewBox="0 0 10 16"><path d="M8 1 L2 8 L8 15" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </button>
             <span>${escapeHtml(String(item.volume || 0))} %</span>
-            <button class="chevron" type="button" data-act="sound-vol" data-id="${escapeAttr(item.entity_id)}" data-cmd="up" aria-label="Plus fort">
+            <button class="chevron" type="button" data-act="sound-vol" data-id="${escapeAttr(item.entity_id)}" data-cmd="up" aria-label="${escapeAttr(t("more"))}">
               <svg width="10" height="16" viewBox="0 0 10 16"><path d="M2 1 L8 8 L2 15" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </button>
             <button class="sound-mute" type="button" data-act="sound" data-id="${escapeAttr(item.entity_id)}" data-cmd="${item.muted ? "unmute" : "mute"}">${escapeHtml(item.muted ? t("unmute") : t("mute"))}</button>
           </div>
+          ${soundGroupActions(item)}
         </section>`;
       })
       .join("");
+    const spread = canSpread
+      ? `<button class="access-action sound-spread" type="button" data-act="sound-join-all" data-id="${escapeAttr(master.entity_id)}">${escapeHtml(t("sound_join_all"))}</button>`
+      : "";
     return `<button class="access-action filled sound-cut" type="button" data-act="sound-cut">${escapeHtml(t("mute_all"))}</button>
+      ${spread}
       <div class="sound-list">${zones}</div>`;
   }
 
@@ -1706,6 +1946,19 @@
     const body = soundSection();
     if (!body) return `${pageHead(t("sound"))}<p class="empty">${escapeHtml(t("empty_sound"))}</p>`;
     return `${pageHead(t("sound"))}${body}`;
+  }
+
+  function syncNowPlayingChrome() {
+    if (nowPlayingId) {
+      const item = ((state && state.speakers) || []).find(
+        (row) => row.entity_id === nowPlayingId
+      );
+      if (!speakerIsLive(item) || screen !== "sound") nowPlayingId = null;
+    }
+    syncShellOverlay(".now-pop", nowPlayingPopup());
+    bindSeekBars(root);
+    bindArtFallbacks(root);
+    scheduleNowTick();
   }
 
   function tvStatus(item) {
@@ -1795,7 +2048,7 @@
   }
 
   function appChrome(inner, withBack) {
-    return `<div class="shell${withBack ? " shell-room" : ""}">${brandBar(withBack)}<main class="stage">${inner}</main>${withBack ? "" : dock()}${visioPopup()}${alarmConfirmPopup()}</div>`;
+    return `<div class="shell${withBack ? " shell-room" : ""}">${brandBar(withBack)}<main class="stage">${inner}</main>${withBack ? "" : dock()}${visioPopup()}${alarmConfirmPopup()}${nowPlayingPopup()}</div>`;
   }
 
   function syncShellOverlay(selector, html) {
@@ -1900,6 +2153,7 @@
         bind(stage);
         syncShellOverlay(".visio-pop", visioPopup());
         syncShellOverlay(".confirm-pop", alarmConfirmPopup());
+        syncNowPlayingChrome();
         pinDockFlush();
         return;
       }
@@ -1909,6 +2163,7 @@
     root.innerHTML = appChrome(body, withBack);
     restoreBrandLogo(keepLogo);
     bind();
+    syncNowPlayingChrome();
     pinDockFlush();
   }
 
@@ -1940,6 +2195,138 @@
     });
     bindPressFeedback(target);
     bindLightDimmers(target);
+    bindSeekBars(target);
+    bindArtFallbacks(target);
+  }
+
+  function speakerById(id) {
+    return ((state && state.speakers) || []).find((item) => item.entity_id === id) || null;
+  }
+
+  function paintSeek(track, position, duration) {
+    if (!track || !duration) return;
+    const ratio = Math.max(0, Math.min(1, position / duration));
+    const fill = track.querySelector(".now-seek-fill");
+    if (fill) fill.style.width = `${(ratio * 100).toFixed(2)}%`;
+    track.setAttribute("aria-valuenow", String(Math.round(position)));
+    const pop = track.closest(".now-pop");
+    const posEl = pop && pop.querySelector(".now-seek-pos");
+    if (posEl) posEl.textContent = formatClock(position);
+  }
+
+  function seekRatio(track, clientX) {
+    const rect = track.getBoundingClientRect();
+    if (rect.width <= 0) return 0;
+    return Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+  }
+
+  function commitSeek(id, position) {
+    const speaker = speakerById(id);
+    if (!speaker || !speaker.can_seek) return;
+    const duration = speakerDuration(speaker);
+    if (!duration) return;
+    const next = Math.max(0, Math.min(duration, position));
+    commandEntity(
+      "speakers",
+      id,
+      "seek",
+      {
+        media_position: next,
+        media_position_updated_at: Date.now() / 1000,
+      },
+      { value: next }
+    );
+  }
+
+  function bindArtFallbacks(scope) {
+    const target = scope || root;
+    target.querySelectorAll("img.sound-art").forEach((img) => {
+      if (img.dataset.artBound === "1") return;
+      img.dataset.artBound = "1";
+      img.addEventListener("error", () => {
+        const fallback = document.createElement("span");
+        fallback.className = "sound-art sound-art-fallback";
+        fallback.setAttribute("aria-hidden", "true");
+        img.replaceWith(fallback);
+      });
+    });
+  }
+
+  function bindSeekBars(scope) {
+    const target = scope || root;
+    target.querySelectorAll(".now-seek.can-seek .now-seek-track").forEach((track) => {
+      if (track.dataset.seekBound === "1") return;
+      track.dataset.seekBound = "1";
+      track.addEventListener("pointerdown", onSeekPointerDown);
+    });
+    const pop = target.querySelector ? target.querySelector(".now-pop") : root.querySelector(".now-pop");
+    const overlay = pop || root.querySelector(".now-pop");
+    if (overlay && overlay.dataset.backdropBound !== "1") {
+      overlay.dataset.backdropBound = "1";
+      overlay.addEventListener("click", (event) => {
+        if (event.target === overlay) {
+          nowPlayingId = null;
+          render();
+        }
+      });
+    }
+  }
+
+  function onSeekPointerDown(event) {
+    if (event.button != null && event.button !== 0) return;
+    const track = event.currentTarget;
+    const wrap = track.closest(".now-seek");
+    const id = wrap && wrap.getAttribute("data-seek-id");
+    const speaker = speakerById(id);
+    const duration = speakerDuration(speaker);
+    if (!id || !speaker || !speaker.can_seek || !duration) return;
+    event.preventDefault();
+    seekDrag = { id, pointerId: event.pointerId, track, duration };
+    track.setPointerCapture(event.pointerId);
+    paintSeek(track, seekRatio(track, event.clientX) * duration, duration);
+    track.addEventListener("pointermove", onSeekPointerMove);
+    track.addEventListener("pointerup", onSeekPointerUp);
+    track.addEventListener("pointercancel", onSeekPointerUp);
+  }
+
+  function onSeekPointerMove(event) {
+    if (!seekDrag || seekDrag.pointerId !== event.pointerId) return;
+    paintSeek(
+      seekDrag.track,
+      seekRatio(seekDrag.track, event.clientX) * seekDrag.duration,
+      seekDrag.duration
+    );
+  }
+
+  function onSeekPointerUp(event) {
+    if (!seekDrag || seekDrag.pointerId !== event.pointerId) return;
+    const track = seekDrag.track;
+    const id = seekDrag.id;
+    const duration = seekDrag.duration;
+    const next = seekRatio(track, event.clientX) * duration;
+    track.removeEventListener("pointermove", onSeekPointerMove);
+    track.removeEventListener("pointerup", onSeekPointerUp);
+    track.removeEventListener("pointercancel", onSeekPointerUp);
+    seekDrag = null;
+    commitSeek(id, next);
+  }
+
+  function scheduleNowTick() {
+    if (nowTick) {
+      clearInterval(nowTick);
+      nowTick = null;
+    }
+    if (!nowPlayingId) return;
+    const item = speakerById(nowPlayingId);
+    if (!item || item.state !== "playing" || !speakerDuration(item)) return;
+    nowTick = setInterval(() => {
+      if (seekDrag) return;
+      const current = speakerById(nowPlayingId);
+      if (!current || current.state !== "playing") return;
+      const pop = root.querySelector(".now-pop");
+      const track = pop && pop.querySelector(".now-seek-track");
+      paintSeek(track, speakerPosition(current), speakerDuration(current));
+    }, 500);
   }
 
   function stepBrightness(pct) {
@@ -2308,8 +2695,58 @@
       });
       return;
     }
+    if (act === "sound-now") {
+      nowPlayingId = id;
+      render();
+      return;
+    }
+    if (act === "sound-now-close") {
+      nowPlayingId = null;
+      render();
+      return;
+    }
+    if (act === "sound-seek") {
+      const speaker = speakerById(id);
+      if (!speaker || !speaker.can_seek) return;
+      const delta = button.getAttribute("data-cmd") === "fwd" ? 15 : -15;
+      commitSeek(id, speakerPosition(speaker) + delta);
+      return;
+    }
+    if (act === "sound-join") {
+      const member = button.getAttribute("data-member");
+      if (!id || !member) return;
+      commandGroup(id, "join", member);
+      return;
+    }
+    if (act === "sound-join-all") {
+      const master = speakerById(id);
+      if (!master) return;
+      const members = ((state && state.speakers) || [])
+        .filter(
+          (item) =>
+            item.entity_id !== master.entity_id &&
+            item.group_master !== master.entity_id
+        )
+        .map((item) => item.entity_id);
+      if (!members.length) return;
+      commandGroup(master.entity_id, "join", members);
+      return;
+    }
+    if (act === "sound-unjoin") {
+      const speaker = speakerById(id);
+      if (!speaker) return;
+      if (speaker.group_role === "master") {
+        (speaker.group_members || [])
+          .filter((member) => member !== speaker.entity_id)
+          .forEach((member) => commandGroup(member, "unjoin"));
+        return;
+      }
+      commandGroup(id, "unjoin");
+      return;
+    }
     if (act === "sound-cut") {
       ((state && state.speakers) || []).forEach((item) => {
+        if (item.group_role === "member") commandGroup(item.entity_id, "unjoin");
         commandEntity("speakers", item.entity_id, "stop", {
           state: "idle",
           muted: false,
@@ -2326,7 +2763,8 @@
         return;
       }
       if (cmd === "play") {
-        commandEntity("speakers", id, "play", { state: "playing", muted: false });
+        if (speaker.state !== "paused") return;
+        commandEntity("speakers", id, "play", { state: "playing" });
         return;
       }
       if (cmd === "mute") {
@@ -2458,7 +2896,7 @@
       visioDismissed = false;
     }
     scheduleSnapshotRefresh();
-    if (dimDrag) return;
+    if (dimDrag || seekDrag) return;
     render();
   }
 
