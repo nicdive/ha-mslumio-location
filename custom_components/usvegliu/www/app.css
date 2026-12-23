@@ -979,6 +979,18 @@ button.sound-status {
   margin: 0 auto;
 }
 
+.tv-source {
+  margin: 0 auto;
+}
+
+.tv-cameras-hint {
+  margin: 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
 .tv-power-row {
   display: flex;
   align-items: center;
@@ -1007,7 +1019,8 @@ button.sound-status {
   padding: 8px 0;
 }
 
-.tv-pad.disabled {
+.tv-pad.disabled,
+.tv-soft.disabled {
   opacity: 0.35;
   pointer-events: none;
 }

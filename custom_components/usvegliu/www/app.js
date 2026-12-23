@@ -357,6 +357,10 @@
       tv_vol: "Volume",
       tv_status_on: "Allumée",
       tv_status_off: "Éteinte",
+      tv_source: "Source",
+      tv_source_atv: "Apple TV",
+      tv_source_cameras: "Caméras",
+      tv_cameras_hint: "Les caméras s’affichent sur cet écran.",
       welcome: "Bienvenue",
       hello_night: "Bonne nuit",
       hello_morning: "Bonjour",
@@ -493,6 +497,10 @@
       tv_vol: "Volume",
       tv_status_on: "On",
       tv_status_off: "Off",
+      tv_source: "Source",
+      tv_source_atv: "Apple TV",
+      tv_source_cameras: "Cameras",
+      tv_cameras_hint: "Cameras are showing on this screen.",
       welcome: "Welcome",
       hello_night: "Good night",
       hello_morning: "Good morning",
@@ -2023,17 +2031,33 @@
     return `<button class="tv-pad-btn${extraClass ? ` ${extraClass}` : ""}" type="button" data-act="tv" data-id="${escapeAttr(tvId)}" data-cmd="${escapeAttr(cmd)}" aria-label="${escapeAttr(label)}">${escapeHtml(label)}</button>`;
   }
 
+  function tvSource(item) {
+    return item && item.source === "cameras" ? "cameras" : "apple_tv";
+  }
+
+  function tvSourceSwitch(item) {
+    if (!item || !item.can_cameras) return "";
+    const source = tvSource(item);
+    return `<div class="segment tv-source" role="tablist" aria-label="${escapeAttr(t("tv_source"))}">
+      <button type="button" data-act="tv" data-id="${escapeAttr(item.entity_id)}" data-cmd="source" data-source="apple_tv" class="${source === "apple_tv" ? "on" : ""}">${escapeHtml(t("tv_source_atv"))}</button>
+      <button type="button" data-act="tv" data-id="${escapeAttr(item.entity_id)}" data-cmd="source" data-source="cameras" class="${source === "cameras" ? "on" : ""}">${escapeHtml(t("tv_source_cameras"))}</button>
+    </div>`;
+  }
+
   function tvRemoteView(item) {
     const on = item.state === "on";
     const powerCmd = on ? "off" : "on";
     const powerLabel = on ? t("tv_off") : t("tv_on");
-    const remoteDisabled = item.supports_remote === false;
+    const cameras = tvSource(item) === "cameras";
+    const remoteDisabled = item.supports_remote === false || cameras;
     return `${pageHead(item.name, t("tv_remote"))}
       <div class="tv-remote${on ? " live" : ""}">
+        ${tvSourceSwitch(item)}
         <div class="tv-power-row">
           <button class="access-action tv-power${on ? " filled" : ""}" type="button" data-act="tv" data-id="${escapeAttr(item.entity_id)}" data-cmd="${powerCmd}">${powerGlyph(18)}<span>${escapeHtml(powerLabel)}</span></button>
           <div class="tv-status-chip">${escapeHtml(tvStatus(item))}</div>
         </div>
+        ${cameras ? `<p class="tv-cameras-hint">${escapeHtml(t("tv_cameras_hint"))}</p>` : ""}
         <div class="tv-pad${remoteDisabled ? " disabled" : ""}" aria-label="${escapeAttr(t("tv_remote"))}">
           <div class="tv-pad-spacer"></div>
           ${tvPadButton("up", "▲", "tv-pad-dir")}
@@ -2045,7 +2069,7 @@
           ${tvPadButton("down", "▼", "tv-pad-dir")}
           <div class="tv-pad-spacer"></div>
         </div>
-        <div class="tv-soft">
+        <div class="tv-soft${cameras ? " disabled" : ""}">
           ${tvPadButton("menu", t("tv_menu"), "tv-soft-btn")}
           ${tvPadButton("home", t("tv_home"), "tv-soft-btn")}
           ${tvPadButton("play", "▶", "tv-soft-btn")}
@@ -2592,15 +2616,40 @@
     if (act === "open-tv") {
       tvId = id;
       screen = "tv-remote";
+      const opened = ((state && state.tvs) || []).find((item) => item.entity_id === id);
       render();
+      if (opened && opened.can_cameras) {
+        commandEntity(
+          "tvs",
+          id,
+          "source",
+          { source: "apple_tv", state: "on" },
+          { value: "apple_tv" }
+        );
+      }
       return;
     }
     if (act === "tv") {
       const tv = ((state && state.tvs) || []).find((item) => item.entity_id === id);
       if (!tv) return;
       const cmd = button.getAttribute("data-cmd") || "";
+      if (cmd === "source") {
+        const next = button.getAttribute("data-source") || "";
+        if (next !== "apple_tv" && next !== "cameras") return;
+        if (!tv.can_cameras || tvSource(tv) === next) return;
+        commandEntity(
+          "tvs",
+          id,
+          "source",
+          { source: next, state: "on" },
+          { value: next }
+        );
+        return;
+      }
       if (cmd === "on" || cmd === "off") {
-        commandEntity("tvs", id, cmd, { state: cmd === "on" ? "on" : "off" });
+        const patch = { state: cmd === "on" ? "on" : "off" };
+        if (cmd === "on" && tv.can_cameras) patch.source = "apple_tv";
+        commandEntity("tvs", id, cmd, patch);
         return;
       }
       if (cmd === "mute") {
@@ -2620,6 +2669,9 @@
           cmd,
           { volume: next, muted: next === 0 ? tv.muted : false, state: "on" }
         );
+        return;
+      }
+      if (tvSource(tv) === "cameras") {
         return;
       }
       if (tv.supports_remote === false && !["play", "pause", "stop"].includes(cmd)) {

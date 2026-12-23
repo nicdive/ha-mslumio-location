@@ -256,7 +256,7 @@ class UsvegliuRuntime:
         return found
 
     def guest_tv_mappings(self) -> list[dict[str, Any]]:
-        """Fixed Maison TVs: Apple TV (+ optional Pulse-Eight output/input)."""
+        """Fixed Maison TVs: Apple TV, Pulse-Eight route, optional CCTV input."""
         from .guest_tv import parse_guest_tv_mappings
 
         return parse_guest_tv_mappings(self.entry.options)
@@ -280,6 +280,8 @@ class UsvegliuRuntime:
                 watched.add(str(mapping["neo_output"]))
             if mapping.get("neo_input"):
                 watched.add(str(mapping["neo_input"]))
+            if mapping.get("neo_cctv"):
+                watched.add(str(mapping["neo_cctv"]))
         for mapping in self.guest_sound_mappings():
             watched.add(str(mapping["player_entity_id"]))
         return watched

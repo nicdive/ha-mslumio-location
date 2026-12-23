@@ -104,6 +104,19 @@ def test_demo_commands_mutate_the_villa():
     assert tv is not None and tv["state"] == "off"
     tv = apply_demo_command(villa, villa["tvs"][0]["entity_id"], "tv", "select")
     assert tv is not None and tv["last_remote"] == "select" and tv["state"] == "on"
+    tv = apply_demo_command(
+        villa, villa["tvs"][0]["entity_id"], "tv", "source", "cameras"
+    )
+    assert tv is not None and tv["source"] == "cameras"
+    try:
+        apply_demo_command(villa, villa["tvs"][0]["entity_id"], "tv", "select")
+        raise AssertionError("remote should stay idle while cameras are showing")
+    except ValueError:
+        pass
+    tv = apply_demo_command(
+        villa, villa["tvs"][0]["entity_id"], "tv", "source", "apple_tv"
+    )
+    assert tv is not None and tv["source"] == "apple_tv"
 
 
 def test_overlay_replaces_empty_equipment_and_keeps_the_stay():

@@ -129,6 +129,7 @@ from .guest_tv import (
     GUEST_TV_SLOTS,
     guest_tv_atv_key,
     guest_tv_name_key,
+    guest_tv_neo_cctv_key,
     guest_tv_neo_input_key,
     guest_tv_neo_output_key,
     guest_tv_option_keys,
@@ -576,7 +577,7 @@ def _optional_entity_field(
 
 
 def _guest_tv_fields(defaults: Mapping[str, Any]) -> dict[Any, Any]:
-    """Up to four fixed Maison TVs: Apple TV + optional Pulse-Eight route."""
+    """Up to four Maison TVs: Apple TV, Neo route, optional CCTV input."""
     fields: dict[Any, Any] = {}
     for slot in range(1, GUEST_TV_SLOTS + 1):
         name_key = guest_tv_name_key(slot)
@@ -596,6 +597,11 @@ def _guest_tv_fields(defaults: Mapping[str, Any]) -> dict[Any, Any]:
         fields.update(
             _optional_entity_field(
                 guest_tv_neo_input_key(slot), defaults, ["media_player"]
+            )
+        )
+        fields.update(
+            _optional_entity_field(
+                guest_tv_neo_cctv_key(slot), defaults, ["media_player"]
             )
         )
     return fields

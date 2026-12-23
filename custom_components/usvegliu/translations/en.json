@@ -33,7 +33,11 @@
           "guest_sound_5_name": "Sound zone 5 name",
           "guest_sound_5_player": "Sound zone 5 — player",
           "guest_sound_6_name": "Sound zone 6 name",
-          "guest_sound_6_player": "Sound zone 6 — player"
+          "guest_sound_6_player": "Sound zone 6 — player",
+          "guest_tv_1_neo_cctv": "TV 1 — Neo CCTV input",
+          "guest_tv_2_neo_cctv": "TV 2 — Neo CCTV input",
+          "guest_tv_3_neo_cctv": "TV 3 — Neo CCTV input",
+          "guest_tv_4_neo_cctv": "TV 4 — Neo CCTV input"
         },
         "data_description": {
           "voucher_provider": "UniFi = UDM. Cambium = cnMaestro X API. Manual = create the code in EasyPass and paste it here.",
@@ -64,7 +68,11 @@
           "guest_sound_5_name": "Maison label for sound zone 5 (e.g. Living, Terrace).",
           "guest_sound_5_player": "WiiM / Sonos / Amp media_player to show under Sound.",
           "guest_sound_6_name": "Maison label for sound zone 6 (e.g. Living, Terrace).",
-          "guest_sound_6_player": "WiiM / Sonos / Amp media_player to show under Sound."
+          "guest_sound_6_player": "WiiM / Sonos / Amp media_player to show under Sound.",
+          "guest_tv_1_neo_cctv": "Pulse-Eight input media_player for the cameras (CCTV) on this TV. In Maison the guest switches between Apple TV and Cameras.",
+          "guest_tv_2_neo_cctv": "Pulse-Eight input media_player for the cameras (CCTV) on this TV. In Maison the guest switches between Apple TV and Cameras.",
+          "guest_tv_3_neo_cctv": "Pulse-Eight input media_player for the cameras (CCTV) on this TV. In Maison the guest switches between Apple TV and Cameras.",
+          "guest_tv_4_neo_cctv": "Pulse-Eight input media_player for the cameras (CCTV) on this TV. In Maison the guest switches between Apple TV and Cameras."
         }
       },
       "manual": {
@@ -342,7 +350,11 @@
           "guest_sound_6_name": "Sound zone 6 name",
           "guest_sound_6_player": "Sound zone 6 — player",
           "guest_mail_target": "Welcome mail recipient",
-          "concierge_email": "Concierge email"
+          "concierge_email": "Concierge email",
+          "guest_tv_1_neo_cctv": "TV 1 — Neo CCTV input",
+          "guest_tv_2_neo_cctv": "TV 2 — Neo CCTV input",
+          "guest_tv_3_neo_cctv": "TV 3 — Neo CCTV input",
+          "guest_tv_4_neo_cctv": "TV 4 — Neo CCTV input"
         },
         "data_description": {
           "guest_mail_service": "E.g. notify.smtp_usvegliu. Uses Home Assistant SMTP notify. Empty = copy the message by hand from the Console.",
@@ -401,7 +413,11 @@
           "guest_sound_6_name": "Maison label for sound zone 6 (e.g. Living, Terrace).",
           "guest_sound_6_player": "WiiM / Sonos / Amp media_player to show under Sound.",
           "guest_mail_target": "Guest = address from the calendar. Concierge = fixed inbox that relays the note. Both = guest and concierge.",
-          "concierge_email": "Concierge organisation inbox. Required when recipient is Concierge or Both."
+          "concierge_email": "Concierge organisation inbox. Required when recipient is Concierge or Both.",
+          "guest_tv_1_neo_cctv": "Pulse-Eight input media_player for the cameras (CCTV) on this TV. In Maison the guest switches between Apple TV and Cameras.",
+          "guest_tv_2_neo_cctv": "Pulse-Eight input media_player for the cameras (CCTV) on this TV. In Maison the guest switches between Apple TV and Cameras.",
+          "guest_tv_3_neo_cctv": "Pulse-Eight input media_player for the cameras (CCTV) on this TV. In Maison the guest switches between Apple TV and Cameras.",
+          "guest_tv_4_neo_cctv": "Pulse-Eight input media_player for the cameras (CCTV) on this TV. In Maison the guest switches between Apple TV and Cameras."
         }
       }
     },
