@@ -324,6 +324,8 @@ def build_demo_villa(house_mode: str = HOUSE_COOL) -> dict[str, Any]:
                 "muted": False,
                 "remote_entity_id": _eid("remote", "living_atv"),
                 "supports_remote": True,
+                "can_cameras": True,
+                "source": "apple_tv",
             },
             {
                 "entity_id": _eid("media_player", "kitchen_atv"),
@@ -333,6 +335,8 @@ def build_demo_villa(house_mode: str = HOUSE_COOL) -> dict[str, Any]:
                 "muted": False,
                 "remote_entity_id": _eid("remote", "kitchen_atv"),
                 "supports_remote": True,
+                "can_cameras": True,
+                "source": "apple_tv",
             },
             {
                 "entity_id": _eid("media_player", "master_atv"),
@@ -342,6 +346,8 @@ def build_demo_villa(house_mode: str = HOUSE_COOL) -> dict[str, Any]:
                 "muted": False,
                 "remote_entity_id": _eid("remote", "master_atv"),
                 "supports_remote": True,
+                "can_cameras": True,
+                "source": "apple_tv",
             },
         ],
         "metrics": [
@@ -699,6 +705,17 @@ def _apply_demo_speaker(item: dict[str, Any], action: str, value: Any) -> dict[s
 
 def _apply_demo_tv(item: dict[str, Any], action: str, value: Any) -> dict[str, Any]:
     fold = str(action or "").casefold().strip()
+    if fold == "source":
+        wanted = str(value or "").strip().casefold().replace("-", "_")
+        if wanted in {"apple_tv", "atv"}:
+            item["source"] = "apple_tv"
+            item["state"] = "on"
+            return item
+        if wanted in {"cameras", "camera", "cctv"} and item.get("can_cameras"):
+            item["source"] = "cameras"
+            item["state"] = "on"
+            return item
+        raise ValueError("bad_action")
     if fold == "volume":
         try:
             level = float(value)
@@ -720,6 +737,8 @@ def _apply_demo_tv(item: dict[str, Any], action: str, value: Any) -> dict[str, A
         return item
     if fold in {"on", "turn_on", "power_on", "wakeup"}:
         item["state"] = "on"
+        if item.get("can_cameras"):
+            item["source"] = "apple_tv"
         return item
     if fold in {"off", "turn_off", "power_off", "suspend"}:
         item["state"] = "off"
@@ -743,6 +762,8 @@ def _apply_demo_tv(item: dict[str, Any], action: str, value: Any) -> dict[str, A
         "skip_backward",
     }:
         # Navigation is fire-and-forget in demo; keep TV awake.
+        if item.get("source") == "cameras":
+            raise ValueError("bad_action")
         item["state"] = "on"
         item["last_remote"] = fold
         return item

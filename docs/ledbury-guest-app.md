@@ -44,7 +44,7 @@ Door lock Open/Close; alarm Arm/Disarm (confirm). Doorbell popup may show the do
 
 ## TV
 
-Pick a TV → power, pad, Menu/Home, volume. One Apple TV per screen (no source picker). AirPlay from the phone to an Apple TV works on guest Wi‑Fi when the network allows it.
+Pick a TV → power, pad, Menu/Home, volume. Opening a TV shows its Apple TV. If Options has a Neo CCTV input for that screen, **Apple TV** / **Cameras** switches the matrix. AirPlay from the phone to an Apple TV works on guest Wi‑Fi when the network allows it.
 
 ---
 
@@ -63,7 +63,7 @@ PDF: [ledbury-manual/49-Ledbury-Guest-User-Manual.pdf](ledbury-manual/49-Ledbury
 
 ### Host setup (short)
 
-1. Pulse-Eight + Apple TVs in HA; Usvegliu **Options** → up to 4 TVs (name, ATV, Neo out/in).  
+1. Pulse-Eight + Apple TVs in HA; Usvegliu **Options** → up to 4 TVs (name, ATV, Neo output, Neo ATV input, Neo CCTV input).  
 2. ATV `media_player` in tenant entities.  
 3. AirPlay guest: [ledbury-airplay-vlan15.md](ledbury-airplay-vlan15.md).
 

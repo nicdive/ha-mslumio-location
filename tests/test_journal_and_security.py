@@ -890,7 +890,11 @@ def test_guest_snapshot_exposes_wifi_and_voucher():
     guest_tv = (root / "guest_tv.py").read_text(encoding="utf-8")
     assert "pulse_eight" in guest_tv
     assert 'f"guest_tv_{slot}_atv"' in guest_tv
+    assert 'f"guest_tv_{slot}_neo_cctv"' in guest_tv
+    assert "guest_tv_neo_cctv_key" in flow
     assert "set_route" in guest_tv
+    assert "tvSourceSwitch" in js
+    assert "tv_source_cameras" in js
     assert "Ouvrir le portail" in js
     assert "data-act=\"visio-open\"" in js
     assert "data-act=\"visio-close\"" in js

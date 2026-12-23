@@ -33,7 +33,11 @@
           "guest_sound_5_name": "Nom zone son 5",
           "guest_sound_5_player": "Zone son 5 — lecteur",
           "guest_sound_6_name": "Nom zone son 6",
-          "guest_sound_6_player": "Zone son 6 — lecteur"
+          "guest_sound_6_player": "Zone son 6 — lecteur",
+          "guest_tv_1_neo_cctv": "TV 1 — entrée Neo CCTV",
+          "guest_tv_2_neo_cctv": "TV 2 — entrée Neo CCTV",
+          "guest_tv_3_neo_cctv": "TV 3 — entrée Neo CCTV",
+          "guest_tv_4_neo_cctv": "TV 4 — entrée Neo CCTV"
         },
         "data_description": {
           "voucher_provider": "UniFi = UDM. Cambium = API X. Portail = Essentials Login/Logout + codes locaux. Manuel = code collé.",
@@ -64,7 +68,11 @@
           "guest_sound_5_name": "Libellé Maison pour la zone son 5 (ex. Salon, Terrasse).",
           "guest_sound_5_player": "media_player WiiM / Sonos / Amp à exposer sous Son.",
           "guest_sound_6_name": "Libellé Maison pour la zone son 6 (ex. Salon, Terrasse).",
-          "guest_sound_6_player": "media_player WiiM / Sonos / Amp à exposer sous Son."
+          "guest_sound_6_player": "media_player WiiM / Sonos / Amp à exposer sous Son.",
+          "guest_tv_1_neo_cctv": "media_player entrée Pulse-Eight des caméras (CCTV) pour cette TV. Dans Maison, le locataire bascule entre Apple TV et Caméras.",
+          "guest_tv_2_neo_cctv": "media_player entrée Pulse-Eight des caméras (CCTV) pour cette TV. Dans Maison, le locataire bascule entre Apple TV et Caméras.",
+          "guest_tv_3_neo_cctv": "media_player entrée Pulse-Eight des caméras (CCTV) pour cette TV. Dans Maison, le locataire bascule entre Apple TV et Caméras.",
+          "guest_tv_4_neo_cctv": "media_player entrée Pulse-Eight des caméras (CCTV) pour cette TV. Dans Maison, le locataire bascule entre Apple TV et Caméras."
         }
       },
       "cambium_portal": {
@@ -336,7 +344,11 @@
           "guest_sound_6_name": "Nom zone son 6",
           "guest_sound_6_player": "Zone son 6 — lecteur",
           "guest_mail_target": "Destinataire du mail d'accueil",
-          "concierge_email": "E-mail conciergerie"
+          "concierge_email": "E-mail conciergerie",
+          "guest_tv_1_neo_cctv": "TV 1 — entrée Neo CCTV",
+          "guest_tv_2_neo_cctv": "TV 2 — entrée Neo CCTV",
+          "guest_tv_3_neo_cctv": "TV 3 — entrée Neo CCTV",
+          "guest_tv_4_neo_cctv": "TV 4 — entrée Neo CCTV"
         },
         "data_description": {
           "guest_mail_service": "Ex. notify.smtp_usvegliu. Repose sur l'intégration SMTP de Home Assistant. Vide = copier le message à la main sur la Console.",
@@ -395,7 +407,11 @@
           "guest_sound_6_name": "Libellé Maison pour la zone son 6 (ex. Salon, Terrasse).",
           "guest_sound_6_player": "media_player WiiM / Sonos / Amp à exposer sous Son.",
           "guest_mail_target": "Locataire = adresse lue dans le calendrier. Conciergerie = boîte fixe qui relaie le message. Les deux = envoi au locataire et à la conciergerie.",
-          "concierge_email": "Adresse de l'organisme de conciergerie. Obligatoire si le destinataire est Conciergerie ou Les deux."
+          "concierge_email": "Adresse de l'organisme de conciergerie. Obligatoire si le destinataire est Conciergerie ou Les deux.",
+          "guest_tv_1_neo_cctv": "media_player entrée Pulse-Eight des caméras (CCTV) pour cette TV. Dans Maison, le locataire bascule entre Apple TV et Caméras.",
+          "guest_tv_2_neo_cctv": "media_player entrée Pulse-Eight des caméras (CCTV) pour cette TV. Dans Maison, le locataire bascule entre Apple TV et Caméras.",
+          "guest_tv_3_neo_cctv": "media_player entrée Pulse-Eight des caméras (CCTV) pour cette TV. Dans Maison, le locataire bascule entre Apple TV et Caméras.",
+          "guest_tv_4_neo_cctv": "media_player entrée Pulse-Eight des caméras (CCTV) pour cette TV. Dans Maison, le locataire bascule entre Apple TV et Caméras."
         }
       }
     },

@@ -79,7 +79,15 @@ from .guest_session import (
     resolve_house_mode,
 )
 from .guest_sound import mapping_for_player
-from .guest_tv import async_ensure_neo_route, mapping_for_atv
+from .guest_tv import (
+    TV_SOURCE_APPLE,
+    TV_SOURCE_CAMERAS,
+    async_ensure_neo_route,
+    current_guest_tv_source,
+    mapping_for_atv,
+    normalize_tv_source,
+    tv_cameras_available,
+)
 from .qr import guest_share_url, make_share_qr_svg
 
 _LOGGER = logging.getLogger(__name__)
@@ -670,6 +678,11 @@ def _serialize_tv(
         item["neo_output"] = mapping.get("neo_output")
         item["neo_input"] = mapping.get("neo_input")
         item["slot"] = mapping.get("slot")
+        cameras = tv_cameras_available(mapping)
+        item["can_cameras"] = cameras
+        item["source"] = (
+            current_guest_tv_source(hass, mapping) if cameras else TV_SOURCE_APPLE
+        )
     return item
 
 
@@ -1577,9 +1590,20 @@ class GuestCommandView(HomeAssistantView):
         except Exception:  # noqa: BLE001
             _LOGGER.exception("Guest command failed")
             return _json_error(self, 502, "command_failed")
-        return self.json(
-            _serialize_command_result(hass, runtime, entity_id, kind) or {"entity_id": entity_id}
-        )
+        result = _serialize_command_result(hass, runtime, entity_id, kind) or {
+            "entity_id": entity_id
+        }
+        if kind == GUEST_KIND_TV and isinstance(result, dict):
+            fold = action.casefold().strip()
+            if fold == "source":
+                wanted = normalize_tv_source(value)
+                if wanted:
+                    result["source"] = wanted
+            elif fold in {"on", "turn_on", "power_on", "wakeup"} and result.get(
+                "can_cameras"
+            ):
+                result["source"] = TV_SOURCE_APPLE
+        return self.json(result)
 
 
 async def _async_guest_command(
@@ -1684,11 +1708,15 @@ async def _async_tv_command(
     """Volume / power on the Apple TV media_player; pad via linked remote."""
     data: dict[str, Any] = {"entity_id": entity_id}
     fold = str(action or "").casefold().strip()
-    if fold in {
-        "on",
-        "turn_on",
-        "power_on",
-        "wakeup",
+    if fold == "source":
+        wanted = normalize_tv_source(value)
+        if wanted is None:
+            raise ValueError("bad_action")
+        if wanted == TV_SOURCE_CAMERAS and not tv_cameras_available(mapping):
+            raise ValueError("bad_action")
+        await async_ensure_neo_route(hass, mapping, wanted)
+        return
+    pad_commands = {
         "up",
         "down",
         "left",
@@ -1700,8 +1728,18 @@ async def _async_tv_command(
         "top_menu",
         "play",
         "pause",
-    }:
-        await async_ensure_neo_route(hass, mapping)
+    }
+    if fold in {"on", "turn_on", "power_on", "wakeup"}:
+        # Opening or powering the TV returns the screen to Apple TV.
+        await async_ensure_neo_route(hass, mapping, TV_SOURCE_APPLE)
+    elif fold in pad_commands:
+        if (
+            mapping
+            and tv_cameras_available(mapping)
+            and current_guest_tv_source(hass, mapping) == TV_SOURCE_CAMERAS
+        ):
+            raise ValueError("bad_action")
+        await async_ensure_neo_route(hass, mapping, TV_SOURCE_APPLE)
     if fold == "volume":
         level = _as_float(value)
         if level is None:
