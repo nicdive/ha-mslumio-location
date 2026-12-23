@@ -116,6 +116,10 @@ def test_ledbury_logo_assets_ship():
     assert 'I18N' in js and 'Good afternoon' in js
     assert "applyBrandChrome" in js
     assert "function speakerMuteIcon" in js
+    assert "function idleFormedGroupMaster" in js
+    assert "function joinSoundMaster" in js
+    assert "liveSoundMaster() || idleFormedGroupMaster()" in js
+    assert "const master = liveSoundMaster();" in js
     assert "speakerMuteButton(item, \"sound\")" in js
     assert "speakerMuteButton(item, \"tv\")" in js
     assert "__USVEGLIU_BRAND__" in js

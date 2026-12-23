@@ -769,3 +769,30 @@ def test_speaker_groups_stay_inside_maison_zones():
     assert by_id["media_player.guest"]["group_master"] == "media_player.office"
     assert "media_player.hidden" not in by_id["media_player.office"]["group_members"]
     assert by_id["media_player.living"]["group_role"] == "solo"
+    idle_group = annotate_speaker_groups(
+        [
+            {
+                "entity_id": "media_player.office",
+                "name": "Office",
+                "state": "idle",
+                "group_members": ["media_player.office", "media_player.guest"],
+            },
+            {
+                "entity_id": "media_player.guest",
+                "name": "Guest Room",
+                "state": "idle",
+                "group_members": ["media_player.office", "media_player.guest"],
+            },
+            {
+                "entity_id": "media_player.living",
+                "name": "Livingroom",
+                "state": "idle",
+                "group_members": [],
+            },
+        ]
+    )
+    idle_by_id = {item["entity_id"]: item for item in idle_group}
+    assert idle_by_id["media_player.office"]["group_role"] == "master"
+    assert idle_by_id["media_player.guest"]["group_role"] == "member"
+    assert idle_by_id["media_player.guest"]["group_master"] == "media_player.office"
+    assert idle_by_id["media_player.living"]["group_role"] == "solo"

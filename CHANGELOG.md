@@ -4,6 +4,13 @@ Toutes les versions notables d’Usvegliu. Le numéro tient dans `custom_compone
 
 Le schéma est [SemVer](https://semver.org/lang/fr/) : MAJEUR.MINEUR.CORRECTIF.
 
+## [0.8.3] — 2026-12-23
+
+### Modifié
+- Maison **Son** : **Ajouter** reste proposé sur une pièce encore seule quand un groupe existe déjà, même si toutes les zones sont **Idle**. **Ajouter** et **Toute la maison** n’apparaissent que si une zone est en lecture ou en pause, sauf ce cas du groupe déjà formé. **Séparer** reste visible sur un groupe Idle.
+
+[0.8.3]: https://github.com/nicdive/ha-mslumio-location/compare/v0.8.2...HEAD
+
 ## [0.8.2] — 2026-12-21
 
 ### Modifié
