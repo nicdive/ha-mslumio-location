@@ -8,11 +8,15 @@ same output to the CCTV input, then back to Apple TV.
 
 from __future__ import annotations
 
+import re
 from typing import Any, Mapping
 
 GUEST_TV_SLOTS = 4
 TV_SOURCE_APPLE = "apple_tv"
 TV_SOURCE_CAMERAS = "cameras"
+_SOURCE_BAY = re.compile(r"^(\d+)\s*:")
+_INPUT_BAY = re.compile(r"\bInput\s+(\d+)\b", re.IGNORECASE)
+_PLAYER_INPUT = re.compile(r"_player_Input/(\d+)$")
 
 
 def guest_tv_name_key(slot: int) -> str:
@@ -170,14 +174,52 @@ def _source_matches_input(hass: Any, input_id: str, current: str) -> bool:
         return False
     if fold == input_id.casefold():
         return True
+    # Pulse-Eight reports the routed source as "8: CCTV". The input player
+    # friendly name is the device name plus "CEC", e.g. "Input 8: CCTV CEC".
+    source_bay = _bay_from_source(current)
+    input_bay = _neo_input_bay(hass, input_id)
+    if source_bay is not None and input_bay is not None:
+        return source_bay == input_bay
     label = _neo_source_label(hass, input_id)
     if label and fold == label.casefold():
         return True
+    source_name = current.split(":", 1)[1].strip() if ":" in current else current
+    if label and source_name and source_name.casefold() == label.casefold():
+        return True
     if "." in input_id:
         object_id = input_id.split(".", 1)[1].replace("_", " ").casefold()
-        if fold == object_id:
+        if fold == object_id or source_name.casefold() == object_id:
             return True
     return False
+
+
+def _bay_from_source(current: str) -> int | None:
+    match = _SOURCE_BAY.match(current.strip())
+    if not match:
+        return None
+    number = int(match.group(1))
+    return number - 1 if number > 0 else None
+
+
+def _neo_input_bay(hass: Any, input_id: str) -> int | None:
+    try:
+        from homeassistant.helpers import entity_registry as er
+
+        entry = er.async_get(hass).async_get(input_id)
+        unique_id = str(getattr(entry, "unique_id", "") or "")
+        found = _PLAYER_INPUT.search(unique_id)
+        if found:
+            return int(found.group(1))
+    except Exception:  # noqa: BLE001 — registry optional in unit tests
+        pass
+    state = hass.states.get(input_id)
+    if state is None:
+        return None
+    for key in ("friendly_name",):
+        found = _INPUT_BAY.search(str(state.attributes.get(key) or ""))
+        if found:
+            return int(found.group(1)) - 1
+    return None
 
 
 def _neo_source_label(hass: Any, input_id: str) -> str | None:

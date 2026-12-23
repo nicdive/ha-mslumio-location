@@ -173,6 +173,32 @@ def test_current_guest_tv_source_reads_matrix_output():
     assert current_guest_tv_source(Hass("Apple TV 1"), mapping) == "apple_tv"
 
 
+def test_current_guest_tv_source_matches_pulse_eight_port_label():
+    """Neo reports '2: CCTV' while the input player is named 'Input 2: CCTV CEC'."""
+
+    class Hass:
+        def __init__(self):
+            self.states = SimpleNamespace(get=self._get)
+
+        def _get(self, entity_id):
+            if entity_id == "media_player.output_living":
+                return SimpleNamespace(attributes={"source": "2: CCTV"})
+            if entity_id == "media_player.input_cctv":
+                return SimpleNamespace(
+                    attributes={"friendly_name": "Input 2: CCTV CEC"}
+                )
+            return SimpleNamespace(
+                attributes={"friendly_name": "Input 1: APPLE TV 1 CEC"}
+            )
+
+    mapping = {
+        "neo_output": "media_player.output_living",
+        "neo_input": "media_player.input_atv_1",
+        "neo_cctv": "media_player.input_cctv",
+    }
+    assert current_guest_tv_source(Hass(), mapping) == "cameras"
+
+
 def test_async_ensure_neo_route_noop_without_ports():
     class Hass:
         class services:

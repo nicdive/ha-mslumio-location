@@ -22,6 +22,9 @@
   let listMode = "reglage";
   let roomId = null;
   let tvId = null;
+  /** Latest source the guest asked for, kept until the matrix snapshot agrees. */
+  const tvSourceHolds = {};
+  let tvSourceQueue = Promise.resolve();
   let error = "";
   let arrivalNote = "";
   /** Pending arm/disarm confirmation: { id, cmd } or null. */
@@ -2049,16 +2052,10 @@
     const powerCmd = on ? "off" : "on";
     const powerLabel = on ? t("tv_off") : t("tv_on");
     const cameras = tvSource(item) === "cameras";
-    const remoteDisabled = item.supports_remote === false || cameras;
-    return `${pageHead(item.name, t("tv_remote"))}
-      <div class="tv-remote${on ? " live" : ""}">
-        ${tvSourceSwitch(item)}
-        <div class="tv-power-row">
-          <button class="access-action tv-power${on ? " filled" : ""}" type="button" data-act="tv" data-id="${escapeAttr(item.entity_id)}" data-cmd="${powerCmd}">${powerGlyph(18)}<span>${escapeHtml(powerLabel)}</span></button>
-          <div class="tv-status-chip">${escapeHtml(tvStatus(item))}</div>
-        </div>
-        ${cameras ? `<p class="tv-cameras-hint">${escapeHtml(t("tv_cameras_hint"))}</p>` : ""}
-        <div class="tv-pad${remoteDisabled ? " disabled" : ""}" aria-label="${escapeAttr(t("tv_remote"))}">
+    const remoteDisabled = item.supports_remote === false;
+    const remote = cameras
+      ? `<p class="tv-cameras-hint">${escapeHtml(t("tv_cameras_hint"))}</p>`
+      : `<div class="tv-pad${remoteDisabled ? " disabled" : ""}" aria-label="${escapeAttr(t("tv_remote"))}">
           <div class="tv-pad-spacer"></div>
           ${tvPadButton("up", "▲", "tv-pad-dir")}
           <div class="tv-pad-spacer"></div>
@@ -2069,7 +2066,7 @@
           ${tvPadButton("down", "▼", "tv-pad-dir")}
           <div class="tv-pad-spacer"></div>
         </div>
-        <div class="tv-soft${cameras ? " disabled" : ""}">
+        <div class="tv-soft">
           ${tvPadButton("menu", t("tv_menu"), "tv-soft-btn")}
           ${tvPadButton("home", t("tv_home"), "tv-soft-btn")}
           ${tvPadButton("play", "▶", "tv-soft-btn")}
@@ -2085,7 +2082,15 @@
             <svg width="10" height="16" viewBox="0 0 10 16"><path d="M2 1 L8 8 L2 15" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
           ${speakerMuteButton(item, "tv")}
+        </div>`;
+    return `${pageHead(item.name, cameras ? t("tv_source_cameras") : t("tv_remote"))}
+      <div class="tv-remote${on ? " live" : ""}">
+        ${tvSourceSwitch(item)}
+        <div class="tv-power-row">
+          <button class="access-action tv-power${on ? " filled" : ""}" type="button" data-act="tv" data-id="${escapeAttr(item.entity_id)}" data-cmd="${powerCmd}">${powerGlyph(18)}<span>${escapeHtml(powerLabel)}</span></button>
+          <div class="tv-status-chip">${escapeHtml(tvStatus(item))}</div>
         </div>
+        ${remote}
       </div>`;
   }
 
@@ -2619,13 +2624,7 @@
       const opened = ((state && state.tvs) || []).find((item) => item.entity_id === id);
       render();
       if (opened && opened.can_cameras) {
-        commandEntity(
-          "tvs",
-          id,
-          "source",
-          { source: "apple_tv", state: "on" },
-          { value: "apple_tv" }
-        );
+        commandTvSource(id, "apple_tv");
       }
       return;
     }
@@ -2637,13 +2636,7 @@
         const next = button.getAttribute("data-source") || "";
         if (next !== "apple_tv" && next !== "cameras") return;
         if (!tv.can_cameras || tvSource(tv) === next) return;
-        commandEntity(
-          "tvs",
-          id,
-          "source",
-          { source: next, state: "on" },
-          { value: next }
-        );
+        commandTvSource(id, next);
         return;
       }
       if (cmd === "on" || cmd === "off") {
@@ -2917,6 +2910,51 @@
       });
   }
 
+  function holdTvSource(entityId, source) {
+    tvSourceHolds[entityId] = { source, until: Date.now() + 8000 };
+  }
+
+  function mergeTvSourceHolds(tvs) {
+    const now = Date.now();
+    return (tvs || []).map((item) => {
+      const hold = tvSourceHolds[item.entity_id];
+      if (!hold) return item;
+      if (item.source === hold.source || now > hold.until) {
+        delete tvSourceHolds[item.entity_id];
+        return item;
+      }
+      return { ...item, source: hold.source };
+    });
+  }
+
+  function commandTvSource(entityId, source) {
+    holdTvSource(entityId, source);
+    patchList("tvs", entityId, { source, state: "on" });
+    render();
+    tvSourceQueue = tvSourceQueue
+      .catch(() => {})
+      .then(() =>
+        api("/api/usvegliu/guest/command", {
+          method: "POST",
+          body: JSON.stringify({
+            entity_id: entityId,
+            action: "source",
+            value: source,
+          }),
+        })
+      )
+      .then((updated) => {
+        const hold = tvSourceHolds[entityId];
+        if (hold && hold.source !== source) return;
+        if (updated) patchList("tvs", entityId, { ...updated, source });
+        render();
+      })
+      .catch(() => {
+        delete tvSourceHolds[entityId];
+        refresh();
+      });
+  }
+
   function commandEntity(listKey, entityId, action, optimistic, extra) {
     if (optimistic) {
       patchList(listKey, entityId, optimistic);
@@ -2947,6 +2985,7 @@
   function applyState(payload) {
     const next = payload || {};
     if (next.climates) next.climates = mergeClimateHolds(next.climates);
+    if (next.tvs) next.tvs = mergeTvSourceHolds(next.tvs);
     // Keep the in-progress dim value while the finger is down (avoid SSE snap-back).
     if (dimDrag && state) {
       const key = dimDrag.listKey;
