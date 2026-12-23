@@ -9,7 +9,10 @@ Le schéma est [SemVer](https://semver.org/lang/fr/) : MAJEUR.MINEUR.CORRECTIF.
 ### Ajouté
 - Maison **TV** : dans Options, chaque TV a un champ **entrée Neo CCTV**. Dans la télécommande, le locataire bascule entre **Apple TV** (par défaut à l’ouverture) et **Caméras**. Sans cette entrée, la TV reste sur l’Apple TV.
 
-[0.8.4]: https://github.com/nicdive/ha-mslumio-location/compare/v0.8.3...HEAD
+### Modifié
+- Maison **Son** : **Ajouter** reste proposé sur une pièce encore seule quand un groupe existe déjà, même si toutes les zones sont **Idle**. **Ajouter** et **Toute la maison** n’apparaissent que si une zone est en lecture ou en pause, sauf ce cas du groupe déjà formé. **Séparer** reste visible sur un groupe Idle.
+
+[0.8.4]: https://github.com/nicdive/ha-mslumio-location/compare/v0.8.2...HEAD
 
 ## [0.8.3] — 2026-12-23
 
