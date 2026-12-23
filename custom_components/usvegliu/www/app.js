@@ -1807,6 +1807,24 @@
     return masters.length === 1 ? masters[0] : null;
   }
 
+  function idleFormedGroupMaster() {
+    const speakers = (state && state.speakers) || [];
+    if (speakers.some((item) => item.state === "playing" || item.state === "paused")) {
+      return null;
+    }
+    const masters = speakers.filter(
+      (item) =>
+        item.group_role === "master" &&
+        (item.group_members || []).length > 1 &&
+        item.can_group !== false
+    );
+    return masters.length === 1 ? masters[0] : null;
+  }
+
+  function joinSoundMaster() {
+    return liveSoundMaster() || idleFormedGroupMaster();
+  }
+
   function soundGroupLine(item) {
     if (!item || item.group_role === "solo" || !item.group_role) return "";
     if (item.group_role === "member") {
@@ -1827,7 +1845,7 @@
         `<button class="sound-group-btn" type="button" data-act="sound-unjoin" data-id="${escapeAttr(item.entity_id)}">${escapeHtml(t("sound_separate"))}</button>`
       );
     }
-    const master = liveSoundMaster();
+    const master = joinSoundMaster();
     if (
       master &&
       master.entity_id !== item.entity_id &&
