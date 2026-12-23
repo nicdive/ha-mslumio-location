@@ -4,6 +4,14 @@ Toutes les versions notables d’Usvegliu. Le numéro tient dans `custom_compone
 
 Le schéma est [SemVer](https://semver.org/lang/fr/) : MAJEUR.MINEUR.CORRECTIF.
 
+## [0.8.5] — 2026-12-23
+
+### Corrigé
+- Maison **TV** : **Caméras** reste sélectionné. La matrice Pulse-Eight annonce la source sous la forme `2: CCTV`, que Maison ne reconnaissait pas, donc l’écran revenait tout de suite sur **Apple TV**.
+- Maison **TV** : en **Caméras**, la télécommande Apple TV (pad, Menu, Home, lecture, volume) n’est plus affichée.
+
+[0.8.5]: https://github.com/nicdive/ha-mslumio-location/compare/v0.8.4...HEAD
+
 ## [0.8.4] — 2026-12-23
 
 ### Ajouté
