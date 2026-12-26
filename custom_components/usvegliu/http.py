@@ -148,6 +148,10 @@ def async_setup_http(hass: Any) -> None:
     hass.http.register_view(WifiPortalOkView())
     hass.http.register_view(WifiPortalMetaView())
     hass.http.register_view(WifiPortalLoginView())
+    from .bureau_http import bureau_views
+
+    for view in bureau_views():
+        hass.http.register_view(view)
     register = getattr(hass.http, "async_register_static_paths", None)
     if callable(register):
         hass.async_create_task(
