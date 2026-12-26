@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
+from custom_components.usvegliu.branding import brand_from_options
 from custom_components.usvegliu.bureau import (
     LoginGuard,
     bureau_enabled,
@@ -9,6 +12,7 @@ from custom_components.usvegliu.bureau import (
     bureau_stay,
     issue_session,
     password_matches,
+    render_bureau_html,
     session_valid,
 )
 from custom_components.usvegliu.const import CONF_BUREAU_ENABLED, CONF_BUREAU_PASSWORD
@@ -84,3 +88,24 @@ def test_bureau_payload_drops_home_assistant_login_and_trial():
     )
     assert [item["reservation_id"] for item in snap["stays"]] == ["stay-1"]
     assert snap["mail_configured"] is True
+
+
+def test_ledbury_english_bureau_page_has_no_usvegliu_or_french():
+    html = (
+        Path(__file__).resolve().parents[1]
+        / "custom_components/usvegliu/www/bureau.html"
+    ).read_text(encoding="utf-8")
+    rendered = render_bureau_html(
+        html, brand_from_options({"guest_theme": "ledbury", "guest_locale": "en"})
+    )
+    assert 'lang="en"' in rendered
+    assert 'data-theme="ledbury"' in rendered
+    assert "<title>49 Ledbury</title>" in rendered
+    assert "logo-ledbury.png" in rendered
+    assert "logo.png" not in rendered
+    assert "U Svegliu" not in rendered
+    assert "Bureau" not in rendered
+    assert "Mot de passe" not in rendered
+    boot = rendered.split("window.__USVEGLIU_BUREAU__ = ", 1)[1].split(";", 1)[0]
+    assert '"locale": "en"' in boot
+    assert '"brand": "49 Ledbury"' in boot

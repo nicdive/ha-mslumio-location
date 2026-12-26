@@ -8,11 +8,17 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import secrets
 import time
 from typing import Any, Mapping
 
-from .const import BUREAU_PASSWORD_MIN, CONF_BUREAU_ENABLED, CONF_BUREAU_PASSWORD
+from .const import (
+    BUREAU_PASSWORD_MIN,
+    CONF_BUREAU_ENABLED,
+    CONF_BUREAU_PASSWORD,
+    DOMAIN,
+)
 
 BUREAU_COOKIE = "usvegliu_bureau"
 BUREAU_HEADER = "X-Usvegliu-Bureau"
@@ -163,3 +169,26 @@ def bureau_snapshot(
         "mail_configured": bool(mail_configured),
         "stays": stays,
     }
+
+
+def render_bureau_html(html: str, brand: Mapping[str, Any]) -> str:
+    """Apply the villa name, language, colours and icon to the Bureau page."""
+    locale = "en" if str(brand.get("locale") or "") == "en" else "fr"
+    theme = str(brand.get("id") or "usvegliu")
+    name = str(brand.get("name") or ("Desk" if locale == "en" else "Bureau"))
+    logo = str(brand.get("logo") or f"/{DOMAIN}/static/logo.png")
+    color = str(brand.get("theme_color") or "#F1EBE2")
+    boot = {"brand": name, "locale": locale, "theme": theme}
+    html = html.replace(
+        "window.__USVEGLIU_BUREAU__ = window.__USVEGLIU_BUREAU__ || null;",
+        f"window.__USVEGLIU_BUREAU__ = {json.dumps(boot, ensure_ascii=False)};",
+    )
+    html = html.replace(
+        '<html lang="fr">',
+        f'<html lang="{locale}" data-theme="{theme}">',
+    )
+    html = html.replace("<body>", f'<body data-theme="{theme}">')
+    html = html.replace("<title>Bureau</title>", f"<title>{name}</title>")
+    html = html.replace('content="#F1EBE2"', f'content="{color}"')
+    html = html.replace('href="/usvegliu/static/logo.png"', f'href="{logo}"')
+    return html

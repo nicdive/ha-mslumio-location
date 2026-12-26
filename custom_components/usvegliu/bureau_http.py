@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import logging
 from pathlib import Path
 from typing import Any
@@ -18,6 +17,7 @@ from .bureau import (
     bureau_password,
     bureau_snapshot,
     issue_session,
+    render_bureau_html,
     password_matches,
     session_valid,
 )
@@ -101,7 +101,7 @@ class BureauPageView(HomeAssistantView):
     requires_auth = False
     cors_allowed = False
     url = f"/{DOMAIN}/bureau"
-    extra_urls = ["/bureau"]
+    extra_urls = ["/bureau", "/desk"]
     name = f"api:{DOMAIN}:bureau_page"
 
     async def get(self, request: Any) -> Any:
@@ -118,23 +118,7 @@ class BureauPageView(HomeAssistantView):
             if runtime is not None
             else guest_brand()
         )
-        html = path.read_text(encoding="utf-8")
-        boot = {
-            "brand": str(brand.get("name") or "Bureau"),
-            "locale": str(brand.get("locale") or "fr"),
-            "theme": str(brand.get("id") or "usvegliu"),
-        }
-        html = html.replace(
-            "window.__USVEGLIU_BUREAU__ = window.__USVEGLIU_BUREAU__ || null;",
-            f"window.__USVEGLIU_BUREAU__ = {json.dumps(boot, ensure_ascii=False)};",
-        )
-        theme = boot["theme"]
-        html = html.replace("<html lang=\"fr\">", f'<html lang="{boot["locale"]}" data-theme="{theme}">')
-        html = html.replace("<body>", f'<body data-theme="{theme}">')
-        title = "Desk" if boot["locale"] == "en" else "Bureau"
-        html = html.replace("<title>Bureau</title>", f"<title>{title}</title>")
-        color = str(brand.get("theme_color") or "#F1EBE2")
-        html = html.replace('content="#F1EBE2"', f'content="{color}"')
+        html = render_bureau_html(path.read_text(encoding="utf-8"), brand)
         return web.Response(
             text=html,
             content_type="text/html",
