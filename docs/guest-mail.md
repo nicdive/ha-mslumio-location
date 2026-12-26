@@ -51,6 +51,7 @@ Sans adresse utilisable pour le mode choisi, Usvegliu n’envoie pas : le bloc *
 ## 4. Contrôle manuel
 
 - Console → fiche séjour → **Message à envoyer** (copie).
+- Bureau `/usvegliu/bureau` (mot de passe Options, sans compte Home Assistant) → même message, **Renvoyer le message**.
 - Service `usvegliu.renvoyer_notification` : renvoie aussi le mail d’accueil (même si avant J−*n*), selon le destinataire configuré.
 
 ## 5. Checklist prod

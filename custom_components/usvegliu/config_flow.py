@@ -75,6 +75,9 @@ from .const import (
     THEME_LEDBURY,
     THEME_USVEGLIU,
     CONF_ALARM_CODE,
+    CONF_BUREAU_ENABLED,
+    CONF_BUREAU_PASSWORD,
+    BUREAU_PASSWORD_MIN,
     CONF_HOUSE_MODE_ENTITY,
     CONF_OUTDOOR_TEMPERATURE,
     CONF_POOL_PH,
@@ -243,6 +246,13 @@ def _house_schema(defaults: Mapping[str, Any]) -> vol.Schema:
                 CONF_GUEST_BASE_URL,
                 default=defaults.get(CONF_GUEST_BASE_URL, ""),
             ): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),
+            vol.Required(
+                CONF_BUREAU_ENABLED,
+                default=defaults.get(CONF_BUREAU_ENABLED, False),
+            ): BooleanSelector(),
+            vol.Optional(
+                CONF_BUREAU_PASSWORD, default=""
+            ): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
             # —— Calendar / stays ——
             vol.Required(
                 CONF_CALENDAR, default=defaults.get(CONF_CALENDAR, "")
@@ -499,6 +509,8 @@ def _clean_options(
         cleaned.get(CONF_CONCIERGE_EMAIL) or ""
     ).strip()
     cleaned[CONF_GUEST_BASE_URL] = str(cleaned.get(CONF_GUEST_BASE_URL) or "").strip()
+    cleaned[CONF_BUREAU_ENABLED] = bool(cleaned.get(CONF_BUREAU_ENABLED, False))
+    cleaned[CONF_BUREAU_PASSWORD] = str(cleaned.get(CONF_BUREAU_PASSWORD) or "")
     from .branding import normalize_guest_locale, normalize_guest_theme
 
     cleaned[CONF_GUEST_THEME] = normalize_guest_theme(
@@ -1128,6 +1140,10 @@ class UsvegliuOptionsFlow(OptionsFlow):
                 options[CONF_MANUAL_WIFI_CODE] = str(
                     self.config_entry.options.get(CONF_MANUAL_WIFI_CODE) or ""
                 )
+            if not options.get(CONF_BUREAU_PASSWORD):
+                options[CONF_BUREAU_PASSWORD] = str(
+                    self.config_entry.options.get(CONF_BUREAU_PASSWORD) or ""
+                )
             error = _house_error(
                 self.hass,
                 options,
@@ -1179,6 +1195,10 @@ def _house_error(
 
     if not options.get(CONF_CALENDAR):
         return "calendar_missing"
+    if bool(options.get(CONF_BUREAU_ENABLED)) and len(
+        str(options.get(CONF_BUREAU_PASSWORD) or "")
+    ) < BUREAU_PASSWORD_MIN:
+        return "bureau_password"
     provider = str(
         options.get(CONF_VOUCHER_PROVIDER) or DEFAULT_VOUCHER_PROVIDER
     ).strip()

@@ -30,6 +30,8 @@ SECRET_KEYS: frozenset[str] = frozenset(
         "manual_wifi_code",
         "code",
         "alarm_code",
+        "bureau_password",
+        "bureau_secret",
         "token",
         "guest_token",
         "lien_maison",
