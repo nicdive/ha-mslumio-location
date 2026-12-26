@@ -277,6 +277,10 @@ Ce n'est **pas** le tableau **Séjour** (locataire) ni un tableau créé à la m
 
 Si **Console** n'apparaît toujours pas : Paramètres → Tableaux de bord → **+** → nouveau tableau vide. Titre `Usvegliu propriétaire` (Home Assistant génère alors l'URL `usvegliu-proprietaire`). **Ne pas** cocher « réservé aux administrateurs » (les comptes Utilisateur doivent la voir). Afficher dans la barre. Puis rappeler `usvegliu.appliquer_tableau`. Un tableau **Location** vide peut être supprimé.
 
+### Bureau, sans compte Home Assistant
+
+Pour une personne qui gère le calendrier et le message locataire sans ouvrir Home Assistant : Options Usvegliu → **Ouvrir le Bureau**, mot de passe d’au moins 8 caractères. La page est `/usvegliu/bureau` (sur le proxy public, le même préfixe `/usvegliu/` que la web app). Elle liste les séjours ouverts. Une fiche montre le lien Maison, le réseau, le code Wi-Fi, le code porte et le **message à envoyer**, avec copie. **Relire le calendrier** reprend un séjour ajouté ou modifié dans le calendrier. **Renvoyer le message** relance la notification et le mail d’accueil. Le lien d’essai 24 h et les mots de passe Home Assistant restent sur la Console. Tant que le Bureau est fermé, ou sans mot de passe assez long, l’adresse répond 404. Cinq mots de passe faux bloquent l’adresse IP un quart d’heure.
+
 Les locataires n'ont pas la Console dans la barre. Mettre les autres tableaux (vue d'ensemble, caméras, serrures) en **réservé aux administrateurs** si seul l'admin doit les voir. L'intégration ne le fait pas toute seule.
 
 ### Écran « Chargement des données… » après le mot de passe
@@ -424,6 +428,8 @@ La web app écoute sur Home Assistant :
 | Chemin HA | Usage |
 | --- | --- |
 | `/usvegliu/s/<token>` | page locataire |
+| `/usvegliu/bureau` | Bureau (mot de passe Options, pas un compte HA) |
+| `/api/usvegliu/bureau/` | connexion et séjours du Bureau |
 | `/usvegliu/static/` | CSS / JS |
 | `/api/usvegliu/guest/state` | état (un coup) |
 | `/api/usvegliu/guest/stream` | état en temps réel (SSE) |

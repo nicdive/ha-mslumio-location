@@ -53,6 +53,7 @@ from .const import (
     CONF_WIFI_SSID,
     DEFAULT_WIFI_SSID,
     CONF_ALARM_CODE,
+    CONF_BUREAU_PASSWORD,
     CONF_HOUSE_MODE_ENTITY,
     CONF_OUTDOOR_TEMPERATURE,
     CONF_POOL_PH,
@@ -219,6 +220,7 @@ class UsvegliuRuntime:
         self._demo_on = False
         self._demo: dict[str, Any] | None = None
         self._house_token: str = ""
+        self._bureau_secret: str = ""
         self.wifi_draft_entity: Any | None = None
 
     def tenant_entity_ids(self) -> list[str]:
@@ -513,12 +515,17 @@ class UsvegliuRuntime:
             house = str(raw.get("house_token") or "").strip()
             if len(house) >= TOKEN_MIN_LENGTH:
                 self._house_token = house
+            secret = str(raw.get("bureau_secret") or "").strip()
+            if len(secret) >= 16:
+                self._bureau_secret = secret
             self._stays = {
                 key: _scrub_secrets(value) for key, value in self._stays.items()
             }
         self._refresh_log_filter()
         if not self._house_token:
             await self.async_ensure_house_token()
+        if not self._bureau_secret:
+            await self.async_ensure_bureau_secret()
 
     async def _persist(
         self,
@@ -536,6 +543,7 @@ class UsvegliuRuntime:
                 "stay_history": self._history,
                 "demo_mode": self._demo_on,
                 "house_token": self._house_token,
+                "bureau_secret": self._bureau_secret,
             }
         )
         self._refresh_log_filter()
@@ -560,6 +568,9 @@ class UsvegliuRuntime:
         secrets.append(str(self.entry.options.get(CONF_NUKI_TOKEN) or ""))
         secrets.append(str(self.entry.options.get(CONF_CAMBIUM_CLIENT_SECRET) or ""))
         secrets.append(str(self.entry.options.get(CONF_MANUAL_WIFI_CODE) or ""))
+        secrets.append(str(self.entry.options.get(CONF_BUREAU_PASSWORD) or ""))
+        if self._bureau_secret:
+            secrets.append(self._bureau_secret)
         self.log_filter.update(secrets, owner=self.entry.entry_id)
 
     def _option_int(self, key: str, default: int) -> int:
@@ -1039,6 +1050,43 @@ class UsvegliuRuntime:
     def house_token(self) -> str:
         """Current tablet token (empty before first ensure)."""
         return self._house_token
+
+    def bureau_secret(self) -> str:
+        """HMAC secret for Bureau session cookies."""
+        return self._bureau_secret
+
+    async def async_ensure_bureau_secret(self) -> str:
+        """Mint the Bureau cookie secret once and keep it in the private store."""
+        if self._bureau_secret:
+            return self._bureau_secret
+        from .bureau import new_bureau_secret
+
+        self._bureau_secret = new_bureau_secret()
+        await self._persist(self._stays, self._shared)
+        return self._bureau_secret
+
+    async def async_bureau_refresh(self) -> None:
+        """Reload the calendar now, same work as ``relire_calendrier``."""
+        async with self._lock:
+            self._dashboard_signature = None
+            snapshot, result = await self._sync_locked()
+        await self._emit(result)
+        if self.coordinator is not None:
+            self.coordinator.async_set_updated_data(snapshot)
+
+    async def async_bureau_resend(self, key: str) -> None:
+        """Resend the owner notice and the welcome mail for one stay."""
+        async with self._lock:
+            resolved = self._resolve_key(key)
+            if resolved not in self._stays:
+                from homeassistant.helpers.update_coordinator import UpdateFailed
+
+                raise UpdateFailed("unknown_reservation")
+            self._resend.add(resolved)
+            snapshot, result = await self._sync_locked()
+        await self._emit(result)
+        if self.coordinator is not None:
+            self.coordinator.async_set_updated_data(snapshot)
 
     def house_session_record(self) -> dict[str, Any]:
         """Synthetic always-on session for wall tablets.

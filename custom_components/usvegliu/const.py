@@ -84,6 +84,9 @@ CONF_WIFI_TOS_VERSION: Final = "wifi_tos_version"
 CONF_WIFI_TOS_URL: Final = "wifi_tos_url"
 CONF_PORTAL_DEVICE_LIMIT: Final = "portal_device_limit"
 CONF_HOME_NAME: Final = "home_name"
+CONF_BUREAU_ENABLED: Final = "bureau_enabled"
+CONF_BUREAU_PASSWORD: Final = "bureau_password"
+BUREAU_PASSWORD_MIN: Final = 8
 
 VOUCHER_PROVIDER_UNIFI: Final = "unifi"
 VOUCHER_PROVIDER_CAMBIUM: Final = "cambium"

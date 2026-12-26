@@ -4,6 +4,13 @@ Toutes les versions notables d’Usvegliu. Le numéro tient dans `custom_compone
 
 Le schéma est [SemVer](https://semver.org/lang/fr/) : MAJEUR.MINEUR.CORRECTIF.
 
+## [0.8.6] — 2026-12-26
+
+### Ajouté
+- **Bureau** : page web `/usvegliu/bureau` pour une personne sans compte Home Assistant. Elle voit les séjours ouverts, le lien Maison, le Wi-Fi, le code porte et le message à envoyer. **Relire le calendrier** et **Renvoyer le message** sont sur la page. Les mots de passe Home Assistant n’y figurent pas. Options : **Ouvrir le Bureau** et un mot de passe d’au moins 8 caractères. Sans cela, la page répond 404.
+
+[0.8.6]: https://github.com/nicdive/ha-mslumio-location/compare/v0.8.5...HEAD
+
 ## [0.8.5] — 2026-12-23
 
 ### Corrigé
